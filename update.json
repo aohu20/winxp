@@ -1,22 +1,51 @@
 {
-  "version": "1.75",
+  "version": "1.76",
   "date": "2026-12-28",
-  "notes": "修复自动更新一直卡在“准备下载”：改为下载几百 KB 的轻量补丁包（仓库内 updates/WinXP-1.75-patch.zip），优先走 raw.githubusercontent / jsDelivr 等可直连源；进度窗实时显示当前连接/下载的源，单个源 25 秒无进展自动切换下一个，不再因 GitHub Release 连接被卡住而一直等待。",
-  "size": 85832,
-  "sha256": "68d88cd2038a53423e9c96664bf94587758bdcbc970419a9df6b3285e86ef1d0",
-  "asset": "updates/WinXP-1.75-patch.zip",
+  "notes": "新点开的窗口始终在旧窗口前面：打开任一应用时把新窗口提到最上层并在空闲/60ms 后再确认；启动（含开机画面结束、登录完成）时主窗口主动切到前台，真 IE 内核窗口同样置前，不再藏在已有窗口后面。",
+  "size": 85964,
+  "sha256": "88f89cf06ae5029e8910f1ba91e9ac343a954619cf6740e5ac59352898651015",
+  "asset": "updates/WinXP-1.76-patch.zip",
   "urls": [
-    "https://raw.githubusercontent.com/aohu20/winxp/main/updates/WinXP-1.75-patch.zip",
-    "https://cdn.jsdelivr.net/gh/aohu20/winxp@main/updates/WinXP-1.75-patch.zip"
+    "https://raw.githubusercontent.com/aohu20/winxp/main/updates/WinXP-1.76-patch.zip",
+    "https://cdn.jsdelivr.net/gh/aohu20/winxp@main/updates/WinXP-1.76-patch.zip"
   ],
-  "full_asset": "WinXP-1.75.zip",
-  "full_size": 172473469,
+  "full_asset": "WinXP-1.76.zip",
+  "full_size": 172476850,
   "history": [
-    {"version": "1.74", "date": "2026-12-28", "notes": "主窗口支持拉伸/最大化并自适应重排；更新发现新版先气泡通知再自动下载"},
-    {"version": "1.73", "date": "2026-12-28", "notes": "自动更新：发现新版先托盘气泡通知，再自动下载并计划在关机/重启时安装"},
-    {"version": "1.72", "date": "2026-12-28", "notes": "自动寻找装有 PyQt6-WebEngine 的 Python 启动真 IE 内核，修复抖音打不开"},
-    {"version": "1.71", "date": "2026-12-28", "notes": "云端更新改为关机/重启时安装"},
-    {"version": "1.7", "date": "2026-12-28", "notes": "新增云端更新"},
-    {"version": "1.6", "date": "2026-12-28", "notes": "真 IE 内核、独立存档"}
+    {
+      "version": "1.75",
+      "date": "2026-12-28",
+      "notes": "修复自动更新一直卡在“准备下载”：改为下载几百 KB 的轻量补丁包（仓库内 updates/WinXP-1.75-patch.zip），优先走 raw.githubusercontent / jsDelivr 等可直连源；进度窗实时显示当前连接/下载的源，单个源 25 秒无进展自动切换下一个，不再因 GitHub Release 连接被卡住而一直等待。"
+    },
+    {
+      "version": "1.74",
+      "date": "2026-12-28",
+      "notes": "主窗口支持拉伸/最大化并自适应重排；更新发现新版先气泡通知再自动下载"
+    },
+    {
+      "version": "1.73",
+      "date": "2026-12-28",
+      "notes": "自动更新：发现新版先托盘气泡通知，再自动下载并计划在关机/重启时安装"
+    },
+    {
+      "version": "1.72",
+      "date": "2026-12-28",
+      "notes": "自动寻找装有 PyQt6-WebEngine 的 Python 启动真 IE 内核，修复抖音打不开"
+    },
+    {
+      "version": "1.71",
+      "date": "2026-12-28",
+      "notes": "云端更新改为关机/重启时安装"
+    },
+    {
+      "version": "1.7",
+      "date": "2026-12-28",
+      "notes": "新增云端更新"
+    },
+    {
+      "version": "1.6",
+      "date": "2026-12-28",
+      "notes": "真 IE 内核、独立存档"
+    }
   ]
 }

@@ -20,7 +20,7 @@ import urllib.request
 from html.parser import HTMLParser
 from tkinter import font as tkfont
 
-VERSION = "1.75"
+VERSION = "1.76"
 TASKBAR_H = 30
 
 # ---------------------------------------------------------------- real XP assets
@@ -180,6 +180,63 @@ def _font_obj(font):
 
 def top_widget(w):
     w.tk.call("raise", w._w)
+
+
+def win32_force_foreground(hwnd):
+    if not sys.platform.startswith("win"):
+        return
+    try:
+        import ctypes
+        u = ctypes.windll.user32
+        try:
+            parent = u.GetParent(hwnd)
+            if parent:
+                hwnd = parent
+        except Exception:
+            pass
+        for fn in (lambda: u.ShowWindow(hwnd, 9), lambda: u.keybd_event(0x12, 0, 0, 0),
+                   lambda: u.SetForegroundWindow(hwnd), lambda: u.keybd_event(0x12, 0, 2, 0),
+                   lambda: u.BringWindowToTop(hwnd),
+                   lambda: u.SetWindowPos(hwnd, -1, 0, 0, 0, 0, 3),
+                   lambda: u.SetWindowPos(hwnd, -2, 0, 0, 0, 0, 3)):
+            try:
+                fn()
+            except Exception:
+                pass
+    except Exception:
+        pass
+
+
+def force_foreground(w, hold_ms=220):
+    try:
+        w.lift()
+    except Exception:
+        pass
+    try:
+        w.attributes("-topmost", True)
+    except Exception:
+        pass
+    try:
+        w.focus_force()
+    except Exception:
+        pass
+    try:
+        win32_force_foreground(w.winfo_id())
+    except Exception:
+        pass
+    def _release():
+        try:
+            w.attributes("-topmost", False)
+        except Exception:
+            pass
+        try:
+            w.lift()
+        except Exception:
+            pass
+    try:
+        w.after(hold_ms, _release)
+    except Exception:
+        pass
 
 
 def truncate(text, font, maxw):
@@ -1313,6 +1370,19 @@ class WinManager:
         top_widget(win.canvas)
         self.app.raise_chrome()
         self.app.taskbar.sync()
+        try:
+            self.app.root.after_idle(lambda w=win: self._reassert_top(w))
+            self.app.root.after(60, lambda w=win: self._reassert_top(w))
+        except Exception:
+            pass
+
+    def _reassert_top(self, win):
+        try:
+            if win.alive and self.active_win() is win:
+                top_widget(win.canvas)
+                self.app.raise_chrome()
+        except Exception:
+            pass
 
     def remove(self, win):
         if win in self.wins:
@@ -4340,7 +4410,8 @@ def qtweb_install():
 def run_qtweb(url):
     os.environ.setdefault("QTWEBENGINE_CHROMIUM_FLAGS", "--autoplay-policy=no-user-gesture-required")
     try:
-        from PyQt6.QtCore import QUrl
+        from PyQt6.QtCore import QTimer, QUrl
+        import ctypes
         from PyQt6.QtGui import QAction
         from PyQt6.QtWebEngineCore import QWebEngineSettings
         from PyQt6.QtWebEngineWidgets import QWebEngineView
@@ -4412,6 +4483,25 @@ def run_qtweb(url):
     win.setWindowTitle((url + " - Microsoft Internet Explorer")[:110])
     win.resize(1100, 760)
     win.show()
+    def _front():
+        try:
+            win.raise_()
+            win.activateWindow()
+        except Exception:
+            pass
+        if sys.platform.startswith("win"):
+            try:
+                h = int(win.winId())
+                u = ctypes.windll.user32
+                u.ShowWindow(h, 9)
+                u.BringWindowToTop(h)
+                u.SetForegroundWindow(h)
+                u.SetWindowPos(h, -1, 0, 0, 0, 0, 3)
+                u.SetWindowPos(h, -2, 0, 0, 0, 0, 3)
+            except Exception:
+                pass
+    _front()
+    QTimer.singleShot(350, _front)
     return app.exec()
 
 
@@ -7072,8 +7162,14 @@ class XPApp:
         self.recycle_bin = []
         self.desktop.reload_icons()
         self.raise_chrome()
+        self.bring_self_to_front()
         self.persist(force=True)
         play_sound("startup")
+
+    def bring_self_to_front(self):
+        if not getattr(self, "running", False):
+            return
+        force_foreground(self.root, 240)
 
     # ---- shutdown
     def show_shutdown_dialog(self):
@@ -7274,6 +7370,10 @@ class XPApp:
             if el * 1000 >= self._boot["dur"]:
                 then_fn = self._boot.get("then")
                 self.cancel_boot()
+                try:
+                    self.bring_self_to_front()
+                except Exception:
+                    pass
                 if then_fn:
                     then_fn()
                 return
@@ -7603,6 +7703,8 @@ def main():
             pass
     root = tk.Tk()
     app = XPApp(root, vars(args))
+    if not args.shot:
+        root.after(150, app.bring_self_to_front)
     if args.upd:
         root.after(500, lambda: app.check_update(False))
     if args.shot:
