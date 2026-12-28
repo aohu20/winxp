@@ -1,0 +1,106 @@
+# Windows XP 桌面模拟器（Python / tkinter · 文件夹版）
+
+整个 `WinXP/` 文件夹即为完整程序：`winxp.py`（约 7000 行，纯 Python 标准库 tkinter）＋ `assets/` 真实 XP 素材（官方壁纸、Luna 图标、XP 徽标、WAV 音效）＋ `wheels/` 真 IE 内核离线安装包（可选，约 152 MB）＋ `shots/` 运行截图。Windows / macOS / Linux 均可运行；素材缺失时会自动回退到内置矢量自绘。
+
+## 运行
+
+Windows 下在文件夹内打开终端运行 `python winxp.py`（或 `pythonw winxp.py` 不弹黑框）；想要原来的自绘卡通画风加 `--classic`。命令行方式（在本文件夹内执行）：
+
+```bash
+python winxp.py                       # 默认以 1024x768 窗口方式启动（不占满全屏），带开机启动画面
+python winxp.py --size 1280x800       # 指定窗口大小（超出屏幕会自动缩小并居中）
+python winxp.py --fullscreen          # 可选：全屏模式
+python winxp.py --classic             # 可选：使用原来的手绘矢量画风（不加载 assets 素材）
+python winxp.py --windowed            # 兼容旧参数，窗口模式本来就是默认
+python winxp.py --no-splash           # 跳过启动画面
+python winxp.py --shot shots          # 自动演示并批量截图到 shots/ 后退出（需 xvfb 或图形界面）
+python winxp.py --save D:\xp_save.json  # 可选：指定存档文件位置（默认同目录 winxp_save.json）
+```
+
+要求：Python 3.8+，且自带 tkinter。`winxp.py` 与 `assets/` 目录必须在同一级（整个文件夹一起复制，不要只拿 `winxp.py`；也可用环境变量 `WINXP_ASSETS` 指定素材目录）。Pillow 为可选项：有 Pillow 时真实壁纸/徽标会按窗口尺寸平滑缩放，没有时壁纸按原始分辨率居中显示（其余图标直接使用预生成的 16/24/32/48/64 px PNG，不依赖 Pillow）；画图的“另存为 PNG”也用到 Pillow。Windows 下会自动用 `winsound` 播放 `assets/sounds/*.wav` 音效，其他系统静默跳过。
+
+## 已实现功能
+
+| 模块 | 说明 |
+| --- | --- |
+| 桌面 | 官方壁纸 11 张（Bliss / Azul / Autumn / Ascent / Follow / Friend / Moonflower / Radiance / Red Moon Desert / Tulips / Wind）、真实 XP 图标 12 个、拖动吸附网格、选中高亮、右键菜单（排列图标 / 刷新 / 新建文本文档 / 属性）、删除进回收站、回收站满时切换为“满”图标；桌面文件真实读写 `~/XP_Sim/桌面` |
+| 任务栏 | 开始按钮、快速启动（IE / Media Player / 显示桌面）、任务按钮（点击最小化 / 恢复）、托盘（音量滑块弹窗、时钟与月历弹窗） |
+| 开始菜单 | 双栏布局、头像栏、所有程序子菜单、注销、关闭计算机 |
+| 窗口系统 | Canvas 自绘渐变标题栏与圆角、关闭/最大化/最小化、拖动、8 方向缩放、激活/非激活配色、层级管理 |
+| 记事本 | 新建/打开/保存/另存为、撤销/剪切/复制/粘贴、自动换行、字号切换、F5 插入时间、状态栏行列、未保存关闭确认 |
+| 计算器 | 四则运算、百分比、倒数、开方、正负号、退格、独立记忆 M 键、键盘输入 |
+| 扫雷 | 初级/中级/高级、首次点击安全、零格扩散、旗/问号切换、计时与剩余雷数、笑脸重开、胜负判定、各难度最佳用时纪录（标题栏显示，写进存档） |
+| 画图 | 铅笔/刷子/橡皮/直线/矩形/椭圆、28 色板（左键前景/右键背景）、5 档线宽、撤销、清空、另存为 PNG、坐标状态栏 |
+| 命令提示符 | 虚拟文件系统，`dir/cd/cls/echo/ver/date/time/whoami/hostname/ipconfig/ping/type/tree/tasklist/systeminfo/title/start/help/exit`、上下键历史 |
+| 资源管理器 | 我的电脑 / 我的文档 / 我的图片 / 我的音乐 / 回收站、虚拟磁盘与真实目录浏览、地址栏、后退/前进/向上、左侧任务面板 |
+| Internet Explorer | 工具栏、地址栏、前进后退、刷新(F5)、收藏夹、滚动条；地址栏输入网址可打开**真实网页**（urllib 抓取 + 轻量 HTML 排版：标题/段落/列表/表格/粗斜体/链接/图片），输入关键词回车用必应搜索；保留本地欢迎页、必应搜索页、本地文件(file://)、无法显示网页(错误页)；不执行 JavaScript，遇到全靠脚本生成的站点（抖音、B站、微博等）显示“此网页需要 JavaScript”提示页；装了随包附带的真 IE 内核（PyQt6 + QtWebEngine/Chromium）后，http(s) 网址改用真内核独立窗口打开，可显示抖音等脚本网页并播放视频 |
+| Windows Media Player | 可视化柱状频谱、播放列表、上一曲/播放暂停/停止/下一曲、进度条与时间 |
+| 系统属性 | 常规、计算机名 两个页签 |
+| 显示 属性 | 11 张官方壁纸列表（带滚动条）与真实缩略图实时预览、应用即换壁纸 |
+| 纸牌 | Klondike 规则：发牌、单张/整串移动、双击自动送牌墩、翻牌、胜利判定 |
+| 系统流程 | 真实 XP 徽标开机启动画面、注销到“欢迎”登录屏（象棋头像 + XP 徽标）、关闭 Windows 对话框（待机 / 关闭计算机 / 重新启动 / 取消）、蓝色 XP 徽标关机过渡画面、运行对话框、消息框（真实 XP 错误/警告/信息/问号图标）、打开/另存为文件对话框 |
+
+## 快捷键
+
+- `Ctrl+Esc`：打开/关闭开始菜单
+- `Esc`：关闭菜单 / 弹窗 / 取消关机框
+- 记事本：`Ctrl+N/O/S`、`Ctrl+Shift+S`、`F5`、`Ctrl+滚轮` 切换字号
+- 扫雷：`F2` 新游戏
+- 画图：`Ctrl+Z` 撤销
+
+## 常用入口
+
+开始菜单 → 运行：输入 `notepad`、`calc`、`winmine`、`mspaint`、`cmd`、`explorer`、`iexplore`、`wmplayer`、`sol`、`control`、`sysdm.cpl`、`desk.cpl`、`http://www.msn.com/` 等；也可输入本地文件路径用记事本打开。
+
+## 真 IE 内核（可选，随包附带）
+
+`wheels/` 里放着 Windows 64 位版 PyQt6 + QtWebEngine（Chromium 内核）的完整离线安装包（约 152 MB，支持 Python 3.8–3.13）：PyQt6 6.7.1、PyQt6-Qt6 6.7.3、PyQt6-WebEngine 6.7.0、PyQt6-WebEngine-Qt6 6.7.3、PyQt6-WebEngineSubwheel-Qt6 6.7.3（WebEngine 核心二进制，不能少）以及 PyQt6-sip 13.8–13.13。
+
+- **首次启动**会自动弹窗询问是否安装（约 1~3 分钟，离线，只装到本机 Python 环境）；选“以后再说”不影响使用，也可随时在 IE 菜单 `工具 → 安装真 IE 内核` 手动安装。
+- 安装后：IE 地址栏输入 `http(s)://` 网址会用独立的 **Chromium 内核窗口**（标题“Microsoft Internet Explorer”，带后退/前进/刷新/停止/地址栏/主页）打开，可执行 JavaScript、播放视频，**抖音 www.douyin.com 可以正常打开播放**；想用回静态阅读器可在 `工具 → 用内置阅读器打开当前网页` 或真内核页里的链接。
+- 未安装时一切照旧：内置阅读器（纯标准库）+ “用系统浏览器打开”按钮。
+- 也可以手动安装：`python -m pip install --no-index --find-links wheels PyQt6 PyQt6-WebEngine`（或删掉 `wheels/` 后在 IE 里点安装，会联网下载最新版）。
+
+## 存档文件
+
+运行记录单独保存在程序目录下的 `winxp_save.json`（首次运行自动生成，纯文本 JSON，可用记事本打开查看），每次启动时读取：
+
+| 字段 | 内容 |
+| --- | --- |
+| `wallpaper` | 当前桌面壁纸 |
+| `volume` | 音量百分比 |
+| `recycle_bin` | 回收站里的文件名列表 |
+| `minesweeper` | 扫雷初级/中级/高级最佳用时（秒），可在扫雷窗口标题栏和“关于扫雷”里看到 |
+| `solitaire_wins` | 纸牌累计胜局数 |
+| `wheels_prompted` | 是否已经问过“安装真 IE 内核” |
+
+关闭程序、更换壁纸、调节音量、回收站增删、打破扫雷纪录、纸牌获胜时都会写回，另外每 15 秒自动保存一次。可用 `--save 路径` 或环境变量 `WINXP_SAVE` 指定其它存档位置；`--shot` 演示模式不写存档。删除该文件即可恢复初始状态。
+
+## 素材
+
+`assets/` 为从公开 GitHub 仓库下载并整理的真实 Windows XP 素材（共约 4.6 MB）：
+
+| 子目录 | 内容 |
+| --- | --- |
+| `wallpaper/` | 11 张 XP 官方壁纸（2560×1440 的 Bliss 与 1920×1200 的其余 10 张） |
+| `icons/` | 52 种真实 XP Luna 图标（16/24/32/48/64 px PNG）：我的电脑、我的文档、我的图片、我的音乐、回收站（空/满）、文件夹、IE6、WMP9、记事本、计算器、扫雷、画图、命令提示符、纸牌、系统属性、显示属性、文本文件、本地磁盘、光驱、软盘、搜索、运行、帮助、注销、重启、待机、关机、音量、控制面板、用户头像，以及错误/警告/信息/问号消息框图标 |
+| `img/` | XP 开机徽标（`boot_logo.jpg`）、横版徽标（`logo_h.png`）、带阴影的 XP 旗帜（`flag.png`）、真实绿色开始按钮（`start.png` / 悬停高亮版） |
+| `sounds/` | 13 个 XP 系统音效 WAV（开机/登录/注销/关机/叮/错误/警告/最小化/恢复/菜单/气泡/回收站/开始） |
+
+素材来源：RebornXP（图标、壁纸、徽标、音效）、ShizukuIchi/winXP（象棋用户头像）、B00merang-Artwork/Windows-XP（消息框图标），详见 `assets/CREDITS.txt`。改造后 `winxp.py` 优先加载素材，任何素材缺失或加载失败都会自动回退到内置矢量绘制，不影响运行。
+
+## 说明
+
+- 图标、壁纸、徽标与按钮优先使用 `assets/` 中的真实 XP 素材，只有缺失时才由 tkinter Canvas 自绘；窗口边框、标题栏、菜单、控件等界面框架仍为纯 Canvas 自绘。
+- “我的文档 / 桌面 / 图片 / 音乐”映射到 `~/XP_Sim/` 下的真实目录，其余磁盘为内存中的虚拟文件系统。
+- Internet Explorer 地址栏可打开真实网页：Python 标准库 `urllib` 抓取 HTML，内置轻量排版器显示标题、段落、列表、表格、粗斜体、链接与图片，支持滚动、点击链接跳转、前进/后退/刷新（地址栏输入关键词回车会用必应 cn.bing.com 搜索）。不执行 JavaScript，不支持 CSS 布局、视频、Cookie 与登录；抖音（www.douyin.com）这类页面返回的是带反爬脚本的空壳，内置阅读器识别后显示“此网页需要 JavaScript”页，可用“真 IE 内核”（PyQt6-WebEngine/Chromium，随包的 wheels 离线安装）或“用系统浏览器打开”（菜单 工具 → 用系统浏览器打开当前网页）来正常显示和播放；断网或打不开时显示“无法显示网页”错误页。WMP 的播放列表仍为本地演示内容。
+- 音效仅在 Windows 上播放（`winsound`）；Linux / macOS 下自动静默，无任何报错。
+- `shots/` 目录内为 `--shot` 生成的 17 张实际运行截图（已使用真实 XP 素材）。
+## 云端更新（V1.7）
+
+程序自带云端更新，今后发版由云端清单接管，不需要重新下载整个压缩包：
+
+- 检查地址：`https://raw.githubusercontent.com/aohu20/winxp/main/update.json`（备用 jsDelivr、ghfast.top）。
+- 启动约 3 秒后静默检查；有新版时弹窗询问，点“立即更新”后显示 XP 风格进度窗，下载 → sha256 校验 → 解压覆盖 → 自动重启。存档 `winxp_save.json`、`wheels/` 内已装好的库以及未变化的同名同大小文件不会被覆盖。
+- 开始菜单 → **Windows Update** 可手动检查；命令行 `python winxp.py --upd` 启动即检查；`--no-upd` 关闭自动检查。
+- 云端清单 `update.json` 字段：`version`、`date`、`notes`、`size`、`sha256`、`asset`、`urls`；更新包为本目录同名结构的 zip（含 `WinXP/winxp.py`、`assets/` 等）。

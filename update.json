@@ -1,0 +1,15 @@
+{
+  "version": "1.7",
+  "date": "2026-12-28",
+  "notes": "新增云端更新：启动静默检查，有新版弹窗提示，XP 风格进度窗下载、sha256 校验、自动覆盖并重启，保留存档 winxp_save.json；开始菜单新增 Windows Update，--upd / --no-upd 参数。",
+  "size": 172469897,
+  "sha256": "914ded0a9911ecc7139d2fb15eec09523dc8212363173dfcd341ec9dba21514b",
+  "asset": "WinXP-1.7.zip",
+  "urls": [
+    "https://github.com/aohu20/winxp/releases/latest/download/WinXP-1.7.zip",
+    "https://ghfast.top/https://github.com/aohu20/winxp/releases/latest/download/WinXP-1.7.zip"
+  ],
+  "history": [
+    {"version": "1.6", "date": "2026-12-28", "notes": "真 IE 内核（PyQt6-WebEngine 离线 wheels）、独立存档、修复抖音反爬提示页"}
+  ]
+}
