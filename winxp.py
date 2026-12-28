@@ -20,7 +20,7 @@ import urllib.request
 from html.parser import HTMLParser
 from tkinter import font as tkfont
 
-VERSION = "1.81"
+VERSION = "1.82"
 TASKBAR_H = 30
 
 # ---------------------------------------------------------------- real XP assets
@@ -6998,17 +6998,41 @@ def ver_tuple(v):
 
 
 def winxp_check_update():
-    last = ""
+    import queue
+    q = queue.Queue()
     for u in WINXP_MANIFESTS:
+        def work(u=u):
+            try:
+                req = urllib.request.Request(u, headers={"User-Agent": IE_UA, "Cache-Control": "no-cache"})
+                with urllib.request.urlopen(req, timeout=6) as r:
+                    meta = json.loads(r.read(262144).decode("utf-8", "replace"))
+                if isinstance(meta, dict) and meta.get("version"):
+                    q.put((meta, None))
+                else:
+                    q.put((None, "\u66f4\u65b0\u6e05\u5355\u683c\u5f0f\u9519\u8bef"))
+            except Exception as exc:
+                q.put((None, str(exc) or exc.__class__.__name__))
+        threading.Thread(target=work, daemon=True).start()
+    best = None
+    last = "\u7f51\u7edc\u4e0d\u53ef\u7528"
+    deadline = time.time() + 35
+    for _ in range(len(WINXP_MANIFESTS)):
+        rem = deadline - time.time()
+        if rem <= 0:
+            break
         try:
-            req = urllib.request.Request(u, headers={"User-Agent": IE_UA, "Cache-Control": "no-cache"})
-            with urllib.request.urlopen(req, timeout=6) as r:
-                meta = json.loads(r.read(262144).decode("utf-8", "replace"))
-            if isinstance(meta, dict) and meta.get("version"):
-                return meta, None
-            last = "\u66f4\u65b0\u6e05\u5355\u683c\u5f0f\u9519\u8bef"
-        except Exception as exc:
-            last = str(exc) or exc.__class__.__name__
+            meta, err = q.get(timeout=rem)
+        except queue.Empty:
+            break
+        if meta:
+            if best is None or ver_tuple(meta.get("version")) > ver_tuple(best.get("version")):
+                best = meta
+            if ver_tuple(best.get("version")) > ver_tuple(VERSION):
+                return best, None
+        elif err:
+            last = err
+    if best:
+        return best, None
     return None, last
 
 

@@ -1,18 +1,23 @@
 {
-  "version": "1.81",
+  "version": "1.82",
   "date": "2026-12-28",
-  "notes": "修复自动更新太慢/更新不了：更新清单与补丁包下载源改为 jsDelivr 优先（raw.githubusercontent 实测 27 秒以上太慢，降为备选，ghfast 最后），清单超时缩短为 6 秒，打开后约 1 秒即可发现新版并开始下载。",
-  "size": 94919,
-  "sha256": "1009cabd583a3c5d4e4f2dd472d0eabdffa78ed675f7bb6a7f232744b45f5d14",
-  "asset": "updates/WinXP-1.81-patch.zip",
+  "notes": "更新清单改为多源并发检查（jsDelivr / raw.githubusercontent / ghfast 同时请求，先到的新版直接用，旧缓存则继续等慢源取最高版本），修复 1.78 在部分网络下自动更新等太久、更新不了的问题。",
+  "size": 95243,
+  "sha256": "4793ec9150b61ab68fb779b52adc5fb37eacbe0068d3011488a8a14b2864a87a",
+  "asset": "updates/WinXP-1.82-patch.zip",
   "urls": [
-    "https://cdn.jsdelivr.net/gh/aohu20/winxp@main/updates/WinXP-1.81-patch.zip",
-    "https://raw.githubusercontent.com/aohu20/winxp/main/updates/WinXP-1.81-patch.zip",
-    "https://ghfast.top/https://raw.githubusercontent.com/aohu20/winxp/main/updates/WinXP-1.81-patch.zip"
+    "https://cdn.jsdelivr.net/gh/aohu20/winxp@main/updates/WinXP-1.82-patch.zip",
+    "https://raw.githubusercontent.com/aohu20/winxp/main/updates/WinXP-1.82-patch.zip",
+    "https://ghfast.top/https://raw.githubusercontent.com/aohu20/winxp/main/updates/WinXP-1.82-patch.zip"
   ],
-  "full_asset": "WinXP-1.81.zip",
-  "full_size": 172487534,
+  "full_asset": "WinXP-1.82.zip",
+  "full_size": 172487894,
   "history": [
+    {
+      "version": "1.81",
+      "date": "2026-12-28",
+      "notes": "修复自动更新太慢/更新不了：更新清单与补丁包下载源改为 jsDelivr 优先（raw.githubusercontent 实测 27 秒以上太慢，降为备选，ghfast 最后），清单超时缩短为 6 秒，打开后约 1 秒即可发现新版并开始下载。"
+    },
     {
       "version": "1.80",
       "date": "2026-12-28",
