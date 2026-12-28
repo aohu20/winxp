@@ -20,7 +20,7 @@ import urllib.request
 from html.parser import HTMLParser
 from tkinter import font as tkfont
 
-VERSION = "1.72"
+VERSION = "1.74"
 TASKBAR_H = 30
 
 # ---------------------------------------------------------------- real XP assets
@@ -1174,6 +1174,22 @@ class XPWindow:
 
     def _apply_max(self):
         self._set_geo(0, 0, self.app.W, self.app.H - TASKBAR_H)
+
+    def on_app_resize(self):
+        if not self.alive:
+            return
+        if self.state == "max":
+            self._apply_max()
+            return
+        if self.state == "min":
+            return
+        x, y, w, h = self.geo
+        nx = max(-w + 90, min(x, self.app.W - 90))
+        ny = max(0, min(y, self.app.H - TASKBAR_H - 40))
+        if nx != x or ny != y:
+            self.geo[0], self.geo[1] = nx, ny
+            self.normal_geo[0], self.normal_geo[1] = nx, ny
+            self.canvas.place_configure(x=nx, y=ny)
 
     def toggle_max(self):
         if not self.resizable:
@@ -6284,7 +6300,8 @@ class XPApp:
             root.geometry("%dx%d+%d+%d" % (w, h, x, y))
             root.configure(bg="#000000")
             try:
-                root.resizable(False, False)
+                root.resizable(True, True)
+                root.minsize(800, 600)
             except Exception:
                 pass
             root.update_idletasks()
@@ -6311,6 +6328,9 @@ class XPApp:
         self._upd_state = None
         self._save_sig = None
         self._autosave_id = None
+        self._resize_job = None
+        self._resize_to = None
+        root.bind("<Configure>", self._on_root_configure, add="+")
         self._init_fs()
         self.vfs = make_vfs()
         self.mgr = WinManager(self)
@@ -6348,6 +6368,62 @@ class XPApp:
                      minesweeper=dict(sig[3]), solitaire_wins=sig[4], wheels_prompted=sig[5]):
             self._save_sig = sig
 
+    # ---- main window resize
+    def _on_root_configure(self, e):
+        if e.widget is not self.root or not getattr(self, "running", False):
+            return
+        nw, nh = int(e.width), int(e.height)
+        if nw < 200 or nh < 150 or (nw, nh) == (self.W, self.H):
+            return
+        self._resize_to = (nw, nh)
+        if self._resize_job is None:
+            self._resize_job = self.root.after(50, self._apply_resize)
+
+    def _apply_resize(self):
+        self._resize_job = None
+        if not self._resize_to or not self.running:
+            return
+        w, h = self._resize_to
+        if (w, h) == (self.W, self.H):
+            return
+        self.W, self.H = w, h
+        try:
+            self.hide_popup()
+            self.close_all_menus()
+            if getattr(self.start, "visible", False):
+                self.start.hide()
+        except Exception:
+            pass
+        try:
+            self.taskbar.c.place_configure(x=0, y=h - TASKBAR_H, width=w, height=TASKBAR_H)
+            self.taskbar.draw_static()
+            self.taskbar.sync()
+        except Exception:
+            pass
+        try:
+            self.desktop.c.place_configure(x=0, y=0, width=w, height=h)
+            self.desktop.draw_wallpaper()
+            self.desktop.reload_icons()
+        except Exception:
+            pass
+        for win in list(self.mgr.wins):
+            try:
+                if win.alive:
+                    win.on_app_resize()
+            except Exception:
+                pass
+        for cov in (self._shutdown_c, self._welcome, self._power_c):
+            try:
+                if cov is not None:
+                    cov.place_configure(width=w, height=h)
+            except Exception:
+                pass
+        try:
+            if self._boot is not None and self._boot.get("c") is not None:
+                self._boot["c"].place_configure(width=w, height=h)
+        except Exception:
+            pass
+
     # ---- cloud update (GitHub release + update.json)
     def check_update(self, silent=False):
         if self._upd_state is not None:
@@ -6382,10 +6458,36 @@ class XPApp:
             mb = float(meta.get("size") or 0) / 1048576.0
         except Exception:
             mb = 0.0
-        self.msgbox("Windows Update", "\u53d1\u73b0\u65b0\u7248\u672c %s\uff08\u5f53\u524d %s\uff09\n\n%s\n\n\u6587\u4ef6\u5927\u5c0f: %.1f MB\n\u662f\u5426\u73b0\u5728\u4ece\u4e91\u7aef\u4e0b\u8f7d\u5e76\u66f4\u65b0\uff1f\n\uff08\u66f4\u65b0\u4f1a\u4fdd\u7559 winxp_save.json \u5b58\u6863\uff09" % (
-            newv, VERSION, notes[:600], mb), "question",
-            buttons=[("\u7acb\u5373\u66f4\u65b0", True, True), ("\u4ee5\u540e\u518d\u8bf4", False, False)],
-            on_result=lambda r: self._start_update(meta) if r else None)
+        self.notify("Windows Update", "\u53d1\u73b0\u65b0\u7248\u672c %s\uff0c\u6b63\u5728\u81ea\u52a8\u4e0b\u8f7d...\n\u4e0b\u8f7d\u5b8c\u6210\u540e\u5728\u5173\u95ed\u8ba1\u7b97\u673a\u6216\u91cd\u65b0\u542f\u52a8\u65f6\u5b89\u88c5\u3002" % newv)
+        self.root.after(500, lambda m=meta: self._start_update(m) if self._upd_state is None else None)
+
+    def notify(self, title, text, ms=8000):
+        try:
+            tw, th = 300, 92
+            x = self.root.winfo_rootx() + max(0, self.W - tw - 12)
+            y = self.root.winfo_rooty() + max(0, self.H - TASKBAR_H - th - 12)
+            top = tk.Toplevel(self.root)
+            top.overrideredirect(True)
+            try:
+                top.attributes("-topmost", True)
+            except Exception:
+                pass
+            top.geometry("%dx%d+%d+%d" % (tw, th, x, y))
+            c = tk.Canvas(top, width=tw, height=th, highlightthickness=1, highlightbackground="#8C8F94", bg="#FFFFE1", bd=0)
+            c.pack()
+            c.create_text(12, 10, text=title, anchor="nw", fill="#000000", font=F(9, True))
+            c.create_text(12, 32, text=text, anchor="nw", fill="#333333", font=F(8), width=tw - 24)
+            top.bind("<Button-1>", lambda e, t=top: self._close_notify(t))
+            play_sound("balloon")
+            self.root.after(ms, lambda t=top: self._close_notify(t))
+        except Exception:
+            pass
+
+    def _close_notify(self, top):
+        try:
+            top.destroy()
+        except Exception:
+            pass
 
     def _start_update(self, meta):
         if self._upd_state is not None:

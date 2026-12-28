@@ -1,17 +1,19 @@
 {
-  "version": "1.72",
+  "version": "1.74",
   "date": "2026-12-28",
-  "notes": "修复双击用未装 PyQt6 的 Python（如 3.14）启动时真 IE 内核不可用、抖音打不开的问题：自动寻找本机已装 PyQt6-WebEngine 的 Python 来启动内核（py -0p 与注册表探测）；离线 wheels 安装失败时自动回退在线 PyPI 源。",
-  "size": 172471900,
-  "sha256": "b6bd0c482392446453d05a11543e88e40df7a817b30b2bf9f6c4fd26bc68559d",
-  "asset": "WinXP-1.72.zip",
+  "notes": "主窗口支持拖动边缘拉伸/最大化：壁纸、桌面图标列数、任务栏、已开窗口与最大化窗口自动随尺寸重排（最小 800x600）；自动更新改为发现新版先弹右下角 XP 托盘气泡通知再自动下载，下载后仍在关机/重启时安装。",
+  "size": 172472781,
+  "sha256": "a7b8f00e7263e90c99d35709a34e7f841a16bf29cbf7baaf04a7aaad528c0136",
+  "asset": "WinXP-1.74.zip",
   "urls": [
-    "https://github.com/aohu20/winxp/releases/latest/download/WinXP-1.72.zip",
-    "https://ghfast.top/https://github.com/aohu20/winxp/releases/latest/download/WinXP-1.72.zip"
+    "https://github.com/aohu20/winxp/releases/latest/download/WinXP-1.74.zip",
+    "https://ghfast.top/https://github.com/aohu20/winxp/releases/latest/download/WinXP-1.74.zip"
   ],
   "history": [
-    {"version": "1.71", "date": "2026-12-28", "notes": "云端更新改为关机/重启时安装，下载只暂存不覆盖"},
-    {"version": "1.7", "date": "2026-12-28", "notes": "新增云端更新（启动静默检查、开始菜单 Windows Update、--upd/--no-upd）"},
-    {"version": "1.6", "date": "2026-12-28", "notes": "真 IE 内核（PyQt6-WebEngine 离线 wheels）、独立存档、修复抖音反爬提示页"}
+    {"version": "1.73", "date": "2026-12-28", "notes": "自动更新：发现新版先托盘气泡通知，再自动下载并计划在关机/重启时安装"},
+    {"version": "1.72", "date": "2026-12-28", "notes": "自动寻找装有 PyQt6-WebEngine 的 Python 启动真 IE 内核，修复抖音打不开"},
+    {"version": "1.71", "date": "2026-12-28", "notes": "云端更新改为关机/重启时安装"},
+    {"version": "1.7", "date": "2026-12-28", "notes": "新增云端更新"},
+    {"version": "1.6", "date": "2026-12-28", "notes": "真 IE 内核、独立存档"}
   ]
 }
