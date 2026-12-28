@@ -1,17 +1,22 @@
 {
-  "version": "1.79",
+  "version": "1.80",
   "date": "2026-12-28",
-  "notes": "新增真 IE 内核文件下载：在 IE 里点击微信等第三方软件安装包链接（.exe/.msi/.msix/.zip/.rar/.7z/.apk/.dmg/.pkg/.iso 或 download 链接）会在 WinXP 内弹出“文件下载”进度窗，下载到系统“下载”文件夹，完成后可直接点“立即运行”调起安装；地址栏输入安装包网址同样触发，内嵌 Edge 内核的点击与 target=_blank 下载链接都会被接管。",
-  "size": 93447,
-  "sha256": "6cd036c43ffec7138f2a50900fbbd9c3417c408f5d260c6b5edc827cd2078622",
-  "asset": "updates/WinXP-1.79-patch.zip",
+  "notes": "IE 下载的第三方软件安装包改为保存进模拟系统 C:\\下载（压缩存进存档 winxp_save.json 的 dl_files 字段，重启仍在），不再落到真实电脑的下载文件夹；在“我的电脑→本地磁盘(C:)→下载”里可看到文件，双击或点“立即运行”时才释放到真实系统并调起安装程序；下载完成弹窗新增“打开所在文件夹”。",
+  "size": 94741,
+  "sha256": "a7bf207f644976ccdaf9b2d945989f8a57090fdcd3b86c9a5b831adfc56389fb",
+  "asset": "updates/WinXP-1.80-patch.zip",
   "urls": [
-    "https://raw.githubusercontent.com/aohu20/winxp/main/updates/WinXP-1.79-patch.zip",
-    "https://cdn.jsdelivr.net/gh/aohu20/winxp@main/updates/WinXP-1.79-patch.zip"
+    "https://raw.githubusercontent.com/aohu20/winxp/main/updates/WinXP-1.80-patch.zip",
+    "https://cdn.jsdelivr.net/gh/aohu20/winxp@main/updates/WinXP-1.80-patch.zip"
   ],
-  "full_asset": "WinXP-1.79.zip",
-  "full_size": 172485813,
+  "full_asset": "WinXP-1.80.zip",
+  "full_size": 172487353,
   "history": [
+    {
+      "version": "1.79",
+      "date": "2026-12-28",
+      "notes": "新增真 IE 内核文件下载：在 IE 里点击微信等第三方软件安装包链接（.exe/.msi/.msix/.zip/.rar/.7z/.apk/.dmg/.pkg/.iso 或 download 链接）会在 WinXP 内弹出“文件下载”进度窗，下载到系统“下载”文件夹，完成后可直接点“立即运行”调起安装；地址栏输入安装包网址同样触发，内嵌 Edge 内核的点击与 target=_blank 下载链接都会被接管。"
+    },
     {
       "version": "1.78",
       "date": "2026-12-28",

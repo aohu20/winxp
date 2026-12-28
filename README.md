@@ -56,6 +56,7 @@ python winxp.py --save D:\xp_save.json  # 可选：指定存档文件位置（�
 
 - **1.78 起优先使用 Edge WebView2 内核（wxPython + 系统自带的 Microsoft Edge WebView2 运行库）**：完整支持 HTML5 视频（H.264 / AAC / MSE），抖音、B 站等视频网站可正常播放。程序会自动寻找本机装有 wxPython 的 Python（例如 D:\py312），以 `--wxie URL --embed <父窗口句柄>` 启动子进程，把 wxPython Edge WebView 窗口通过 `SetParent` 内嵌进 IE 窗口页面区；工具栏/地址栏/标题双向同步、随窗口缩放、关闭 IE 时自动清理子进程，机制与下面的 Qt 内嵌一致。没装 wxPython 时自动回退到 PyQt6 + QtWebEngine（Chromium，开源版不含 H.264/AAC，部分视频网站会提示不支持 HTML5 视频）；两者都没有时回退内置静态阅读器。安装真 IE 内核时会顺带尝试安装 wxPython（在线）。
 
+- **1.80 下载改为存进模拟系统（随存档保存）**：在 IE 里下载的安装包不再落到真实电脑的“下载”文件夹，而是写入模拟系统的 `C:\下载` 文件夹，数据压缩后存进存档 `winxp_save.json`（`dl_files` 字段），重启后仍在；打开“我的电脑 → 本地磁盘 (C:) → 下载”即可看到已下载的文件，双击或点“立即运行”时才会临时释放到真实 Windows 并调起安装程序；重名自动加 (1)。
 - **1.79 新增 IE 内下载第三方软件**：在 IE 里点开 `.exe/.msi/.msix/.zip/.rar/.7z/.apk/.dmg/.pkg/.iso` 安装包链接（或带 `download` 属性的链接，例如微信更新页的 `WeChatWin_4.2.2.exe`），会在 WinXP 里弹出“文件下载”进度窗口，流式下载到系统“下载”文件夹（`~/Downloads`，重名自动加 (1)），完成后可选择“立即运行”直接调起安装程序；地址栏直接输入安装包网址同样触发下载；内嵌 Edge 内核（wxPython）通过脚本消息把点击的下载链接回传主程序，新窗口打开的下载链接也会被接管。
 `wheels/` 里放着 Windows 64 位版 PyQt6 + QtWebEngine（Chromium 内核）的完整离线安装包（约 152 MB，支持 Python 3.8–3.13）：PyQt6 6.7.1、PyQt6-Qt6 6.7.3、PyQt6-WebEngine 6.7.0、PyQt6-WebEngine-Qt6 6.7.3、PyQt6-WebEngineSubwheel-Qt6 6.7.3（WebEngine 核心二进制，不能少）以及 PyQt6-sip 13.8–13.13。
 

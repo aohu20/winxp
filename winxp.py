@@ -20,7 +20,7 @@ import urllib.request
 from html.parser import HTMLParser
 from tkinter import font as tkfont
 
-VERSION = "1.79"
+VERSION = "1.80"
 TASKBAR_H = 30
 
 # ---------------------------------------------------------------- real XP assets
@@ -599,6 +599,13 @@ def draw_icon(c, x, y, s, kind, tags=()):
         poly([(33, 4), (40, 11), (33, 11)], "#C6D8EE", "#6C8FBF")
         for yy in (18, 23, 28, 33, 38):
             line(14, yy, 34, yy, "#9DB8D9")
+
+    elif kind == "dl":
+        poly([(7, 6), (34, 6), (41, 13), (41, 42), (7, 42)], "#FFFFFF", "#6C8FBF", 2)
+        poly([(34, 6), (41, 13), (34, 13)], "#C6D8EE", "#6C8FBF")
+        rect(13, 9, 31, 16, "#2F7BE0", "")
+        line(24, 21, 24, 33, "#1A5FBF")
+        poly([(19, 30), (24, 36), (29, 30)], "#1A5FBF", "#1A5FBF")
 
     elif kind == "solitaire":
         rect(6, 8, 28, 38, "#FFFFFF", "#556677", 2)
@@ -3510,6 +3517,7 @@ def make_vfs():
                 "win.ini": "; for 16-bit app support\n[fonts]\n[extensions]\n[mci extensions]\n",
                 "system.ini": "; for 16-bit app support\n[drivers]\nwave=mmdrv.dll\ntimer=timer.drv\n",
             },
+            "下载": {},
             "Program Files": {
                 "Internet Explorer": {"iexplore.exe": "..."},
                 "Windows Media Player": {"wmplayer.exe": "..."},
@@ -3877,7 +3885,8 @@ def build_cmd(win, opts):
 def build_explorer(win, opts):
     app = win.app
     vfs = app.vfs
-    st = dict(view=dict(kind=opts.get("view", "mycomputer")), hist=[], hidx=-1, sel=None, hits=[], items=[])
+    _v0 = opts.get("view", "mycomputer")
+    st = dict(view=(_v0 if isinstance(_v0, dict) else dict(kind=_v0)), hist=[], hidx=-1, sel=None, hits=[], items=[])
     addr_var = tk.StringVar()
 
     def vfs_get(path):
@@ -3953,6 +3962,16 @@ def build_explorer(win, opts):
                     else:
                         items.append(dict(type="item", label=key, icon="txt", detail="文本文档  %d 字节" % len(str(v).encode("utf-8")),
                                           action=lambda kk=key, vv=v: app.open_app("notepad", text=vv, name=kk)))
+            try:
+                cur = [str(x).lower() for x in view["path"]]
+                for f in app.dl_files:
+                    if [str(x).lower() for x in (f.get("path") or [])] == cur:
+                        fsz = int(f.get("size") or 0)
+                        items.append(dict(type="item", label=f["name"], icon="dl",
+                                          detail="%s  %.2f MB" % (f["name"], fsz / 1048576.0),
+                                          action=lambda ff=f: app.open_dl_file(ff)))
+            except Exception:
+                pass
             if not items:
                 items = [dict(type="empty", label="此文件夹为空。")]
         elif k == "mydocs":
@@ -5627,18 +5646,10 @@ def build_ie(win, opts):
             pass
 
     def start_download(url, name=""):
-        dldir = os.path.join(os.path.expanduser("~"), "Downloads")
-        try:
-            os.makedirs(dldir, exist_ok=True)
-        except Exception:
-            dldir = os.path.join(winxp_app_dir(), "Downloads")
-            try:
-                os.makedirs(dldir, exist_ok=True)
-            except Exception:
-                pass
-        state = dict(pct=0, msg="正在连接下载源...", err=None, done=False, path="", name=name, total=0)
+        state = dict(pct=0, msg="正在连接下载源...", err=None, done=False, path="", name=name or "", total=0)
         dwin = None
         parent = None
+        lbls = {}
         try:
             dwin = app.mgr.create("dl_%d" % int(time.time() * 1000), "文件下载", 420, 156, icon="ie", resizable=False)
             parent = dwin.content
@@ -5649,57 +5660,44 @@ def build_ie(win, opts):
             try:
                 fr = tk.Frame(parent, bg="#ECE9D8")
                 fr.pack(fill="both", expand=True)
-                tk.Label(fr, text="正在下载文件", bg="#ECE9D8", fg="#003399", font=F(10, True), anchor="w").place(x=16, y=12)
-                name_lbl = tk.Label(fr, text=(name or os.path.basename(urllib.parse.urlparse(url).path) or "文件")[:48], bg="#ECE9D8", fg="#222222", font=F(8), anchor="w")
-                name_lbl.place(x=16, y=42)
-                msg_lbl = tk.Label(fr, text=state["msg"], bg="#ECE9D8", fg="#222222", font=F(8), anchor="w")
-                msg_lbl.place(x=16, y=68)
-                bar = tk.Canvas(fr, width=380, height=18, bg="#FFFFFF", highlightthickness=1, highlightbackground="#7F9DB9", bd=0)
-                bar.place(x=16, y=94)
-                pct_lbl = tk.Label(fr, text="0%", bg="#ECE9D8", fg="#222222", font=F(8))
-                pct_lbl.place(x=16, y=118)
+                tk.Label(fr, text="正在下载文件（保存到模拟系统 C:\\下载）", bg="#ECE9D8", fg="#003399", font=F(10, True), anchor="w").place(x=16, y=12)
+                lbls["name"] = tk.Label(fr, text=(name or os.path.basename(urllib.parse.urlparse(url).path) or "文件")[:48], bg="#ECE9D8", fg="#222222", font=F(8), anchor="w")
+                lbls["name"].place(x=16, y=42)
+                lbls["msg"] = tk.Label(fr, text=state["msg"], bg="#ECE9D8", fg="#222222", font=F(8), anchor="w")
+                lbls["msg"].place(x=16, y=68)
+                lbls["bar"] = tk.Canvas(fr, width=380, height=18, bg="#FFFFFF", highlightthickness=1, highlightbackground="#7F9DB9", bd=0)
+                lbls["bar"].place(x=16, y=94)
+                lbls["pct"] = tk.Label(fr, text="0%", bg="#ECE9D8", fg="#222222", font=F(8))
+                lbls["pct"].place(x=16, y=118)
             except Exception:
                 pass
 
         def work():
-            part = ""
             try:
                 req = urllib.request.Request(url, headers={"User-Agent": IE_UA, "Accept": "*/*"})
+                buf = bytearray()
                 with urllib.request.urlopen(req, timeout=25) as r:
                     total = int(r.headers.get("Content-Length") or 0)
                     nm = name or ie_dl_name(r.geturl() or url, r.headers.get("Content-Disposition") or "")
-                    dst = os.path.join(dldir, nm)
-                    base_n, ext = os.path.splitext(nm)
-                    i = 1
-                    while os.path.exists(dst):
-                        dst = os.path.join(dldir, "%s (%d)%s" % (base_n, i, ext))
-                        i += 1
-                    part = dst + ".part"
                     state["name"] = nm
                     state["total"] = total
-                    got = 0
-                    with open(part, "wb") as fh:
-                        while True:
-                            chunk = r.read(262144)
-                            if not chunk:
-                                break
-                            fh.write(chunk)
-                            got += len(chunk)
-                            if total:
-                                state["pct"] = int(got * 100 / total)
-                                state["msg"] = "%.2f / %.2f MB" % (got / 1048576.0, total / 1048576.0)
-                            else:
-                                state["msg"] = "已下载 %.2f MB" % (got / 1048576.0)
-                os.replace(part, dst)
-                state["path"] = dst
+                    while True:
+                        chunk = r.read(262144)
+                        if not chunk:
+                            break
+                        buf.extend(chunk)
+                        got = len(buf)
+                        if total:
+                            state["pct"] = min(99, int(got * 100 / total))
+                            state["msg"] = "%.2f / %.2f MB" % (got / 1048576.0, total / 1048576.0)
+                        else:
+                            state["msg"] = "已下载 %.2f MB" % (got / 1048576.0)
+                nm = app.add_dl_file(["C:", "下载"], nm, bytes(buf))
+                state["name"] = nm
+                state["path"] = "C:\\下载\\" + nm
                 state["pct"] = 100
                 state["done"] = True
             except Exception as exc:
-                if part:
-                    try:
-                        os.remove(part)
-                    except Exception:
-                        pass
                 state["err"] = str(exc) or exc.__class__.__name__
                 state["done"] = True
 
@@ -5708,10 +5706,11 @@ def build_ie(win, opts):
         def poll():
             try:
                 if parent is not None and dwin is not None and getattr(dwin, "alive", False):
-                    name_lbl.configure(text=(state.get("name") or "文件")[:48])
-                    msg_lbl.configure(text=state.get("msg") or "")
+                    lbls["name"].configure(text=(state.get("name") or "文件")[:48])
+                    lbls["msg"].configure(text=state.get("msg") or "")
                     pc = max(0, min(100, int(state.get("pct") or 0)))
-                    pct_lbl.configure(text="%d%%" % pc)
+                    lbls["pct"].configure(text="%d%%" % pc)
+                    bar = lbls["bar"]
                     bar.delete("all")
                     wpx = int(380 * pc / 100.0)
                     x = 2
@@ -5736,15 +5735,21 @@ def build_ie(win, opts):
                 app.msgbox("文件下载", "下载失败：\n" + str(state["err"])[:300], "error")
                 return
             pth = state.get("path") or ""
+            nm = state.get("name") or ""
 
-            def run_it(res, pth=pth):
-                if res:
+            def act(res, nm=nm):
+                if res == "run":
+                    for ff in list(app.dl_files):
+                        if ff.get("name") == nm and (ff.get("path") or [])[-1:] == ["下载"]:
+                            app.open_dl_file(ff)
+                            break
+                elif res == "open":
                     try:
-                        os.startfile(pth)
-                    except Exception as exc:
-                        app.msgbox("文件下载", "无法运行该文件：\n" + str(exc)[:200], "error")
-            app.msgbox("文件下载", "下载完成：\n%s\n\n保存位置：\n%s\n\n是否立即运行该文件？" % (state.get("name") or "", pth), "info",
-                       buttons=[("立即运行", True, True), ("关闭", False, False)], on_result=run_it)
+                        app.open_app("mycomputer", view=dict(kind="drive", path=["C:", "下载"]))
+                    except Exception:
+                        pass
+            app.msgbox("文件下载", "下载完成：%s\n\n已保存到模拟系统：%s\n（保存在存档 winxp_save.json 里，重启后仍在）\n\n是否立即运行该文件？（会在真实 Windows 上安装/打开）" % (nm, pth), "info",
+                       buttons=[("立即运行", "run", True), ("打开所在文件夹", "open", False), ("关闭", "close", False)], on_result=act)
 
         poll()
 
@@ -6920,7 +6925,7 @@ def save_path():
 
 def load_save():
     d = dict(version=VERSION, wallpaper="bliss", volume=62, recycle_bin=[], minesweeper={}, solitaire_wins=0,
-             wheels_prompted=False)
+             wheels_prompted=False, dl_files=[])
     try:
         with open(save_path(), "r", encoding="utf-8") as fh:
             raw = json.load(fh)
@@ -6947,6 +6952,15 @@ def load_save():
     except Exception:
         pass
     d["wheels_prompted"] = bool(raw.get("wheels_prompted"))
+    dls = []
+    for f in raw.get("dl_files") or []:
+        try:
+            if isinstance(f, dict) and isinstance(f.get("name"), str) and isinstance(f.get("data"), str) and isinstance(f.get("path"), list):
+                dls.append({"path": [str(x) for x in f["path"]], "name": f["name"], "size": int(f.get("size") or 0),
+                            "gz": bool(f.get("gz", True)), "data": f["data"]})
+        except Exception:
+            pass
+    d["dl_files"] = dls[-40:]
     return d
 
 
@@ -7137,6 +7151,7 @@ class XPApp:
         self.ms_best = dict(self.save["minesweeper"])
         self.sol_wins = int(self.save["solitaire_wins"])
         self.wheels_prompted = bool(self.save.get("wheels_prompted"))
+        self.dl_files = [dict(x) for x in self.save.get("dl_files", [])]
         self._qt_result = None
         self._upd_result = None
         self._upd_state = None
@@ -7166,7 +7181,8 @@ class XPApp:
     # ---- save data
     def _save_tuple(self):
         return (getattr(self.desktop, "wallpaper", "bliss"), int(self.volume), tuple(self.recycle_bin),
-                tuple(sorted(self.ms_best.items())), int(self.sol_wins), bool(self.wheels_prompted))
+                tuple(sorted(self.ms_best.items())), int(self.sol_wins), bool(self.wheels_prompted),
+                tuple((tuple(f.get("path") or []), f.get("name"), int(f.get("size") or 0)) for f in self.dl_files))
 
     def persist(self, force=False):
         if not getattr(self, "persist_enabled", False):
@@ -7179,7 +7195,8 @@ class XPApp:
             return
         if save_data(version=VERSION, saved_at=time.strftime("%Y-%m-%d %H:%M:%S"),
                      wallpaper=sig[0], volume=sig[1], recycle_bin=list(sig[2]),
-                     minesweeper=dict(sig[3]), solitaire_wins=sig[4], wheels_prompted=sig[5]):
+                     minesweeper=dict(sig[3]), solitaire_wins=sig[4], wheels_prompted=sig[5],
+                     dl_files=self.dl_files):
             self._save_sig = sig
 
     # ---- main window resize
@@ -7564,6 +7581,52 @@ class XPApp:
 
     def music_dir(self):
         return os.path.join(self.fs_root, "音乐")
+
+    def dl_bytes(self, f):
+        raw = base64.b64decode(f.get("data") or "")
+        if f.get("gz", True):
+            raw = gzip.decompress(raw)
+        return raw
+
+    def add_dl_file(self, path, name, raw):
+        base_n, ext = os.path.splitext(name)
+        cur = [str(x).lower() for x in path]
+        names = set(str(f.get("name", "")).lower() for f in self.dl_files if [str(x).lower() for x in (f.get("path") or [])] == cur)
+        nm = name
+        i = 1
+        while nm.lower() in names:
+            nm = "%s (%d)%s" % (base_n, i, ext)
+            i += 1
+        gz = base64.b64encode(gzip.compress(raw, 6)).decode("ascii")
+        self.dl_files.append({"path": list(path), "name": nm, "size": len(raw), "gz": True, "data": gz})
+        self.dl_files = self.dl_files[-40:]
+        self.persist(force=True)
+        return nm
+
+    def open_dl_file(self, f):
+        pth = "\\".join(list(f.get("path") or []) + [f.get("name") or ""])
+        nm = f.get("name") or ""
+
+        def do(res):
+            if not res:
+                return
+            try:
+                import tempfile
+                raw = self.dl_bytes(f)
+                td = os.path.join(tempfile.gettempdir(), "winxp_dl")
+                os.makedirs(td, exist_ok=True)
+                tp = os.path.join(td, nm or "file.bin")
+                with open(tp, "wb") as fh:
+                    fh.write(raw)
+                if sys.platform.startswith("win"):
+                    os.startfile(tp)
+                else:
+                    self.msgbox("下载文件", "已释放到：\n%s" % tp, "info")
+            except Exception as exc:
+                self.msgbox("下载文件", "无法运行该文件：\n" + str(exc)[:200], "error")
+
+        self.msgbox("下载文件", "文件：%s\n位置：%s（模拟系统，随存档保存）\n大小：%.2f MB\n\n是否立即运行？（将在真实 Windows 上安装/打开）" % (nm, pth, int(f.get("size") or 0) / 1048576.0),
+                    "question", buttons=[("运行", True, True), ("取消", False, False)], on_result=do)
 
     # ---- helpers
     def raise_chrome(self):
