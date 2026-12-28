@@ -20,7 +20,7 @@ import urllib.request
 from html.parser import HTMLParser
 from tkinter import font as tkfont
 
-VERSION = "1.80"
+VERSION = "1.81"
 TASKBAR_H = 30
 
 # ---------------------------------------------------------------- real XP assets
@@ -6981,8 +6981,8 @@ def save_data(**kw):
 # ---------------------------------------------------------------- cloud update
 WINXP_REPO = "aohu20/winxp"
 WINXP_MANIFESTS = [
-    "https://raw.githubusercontent.com/%s/main/update.json" % WINXP_REPO,
     "https://cdn.jsdelivr.net/gh/%s@main/update.json" % WINXP_REPO,
+    "https://raw.githubusercontent.com/%s/main/update.json" % WINXP_REPO,
     "https://ghfast.top/https://raw.githubusercontent.com/%s/main/update.json" % WINXP_REPO,
 ]
 
@@ -7002,7 +7002,7 @@ def winxp_check_update():
     for u in WINXP_MANIFESTS:
         try:
             req = urllib.request.Request(u, headers={"User-Agent": IE_UA, "Cache-Control": "no-cache"})
-            with urllib.request.urlopen(req, timeout=9) as r:
+            with urllib.request.urlopen(req, timeout=6) as r:
                 meta = json.loads(r.read(262144).decode("utf-8", "replace"))
             if isinstance(meta, dict) and meta.get("version"):
                 return meta, None
@@ -7021,12 +7021,13 @@ def winxp_update_urls(meta):
 
     for u in (meta.get("urls") or []):
         add(u)
+    urls.sort(key=lambda x: (0 if "jsdelivr" in x else (1 if "raw.githubusercontent" in x else 2)))
     asset = str(meta.get("asset") or "").strip().lstrip("/")
     if asset:
         if "/" in asset:
             enc = urllib.parse.quote(asset)
-            add("https://raw.githubusercontent.com/%s/main/%s" % (WINXP_REPO, enc))
             add("https://cdn.jsdelivr.net/gh/%s@main/%s" % (WINXP_REPO, enc))
+            add("https://raw.githubusercontent.com/%s/main/%s" % (WINXP_REPO, enc))
             add("https://ghfast.top/https://raw.githubusercontent.com/%s/main/%s" % (WINXP_REPO, enc))
         else:
             gh = "https://github.com/%s/releases/latest/download/" % WINXP_REPO

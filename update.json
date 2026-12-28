@@ -1,17 +1,23 @@
 {
-  "version": "1.80",
+  "version": "1.81",
   "date": "2026-12-28",
-  "notes": "IE 下载的第三方软件安装包改为保存进模拟系统 C:\\下载（压缩存进存档 winxp_save.json 的 dl_files 字段，重启仍在），不再落到真实电脑的下载文件夹；在“我的电脑→本地磁盘(C:)→下载”里可看到文件，双击或点“立即运行”时才释放到真实系统并调起安装程序；下载完成弹窗新增“打开所在文件夹”。",
-  "size": 94741,
-  "sha256": "a7bf207f644976ccdaf9b2d945989f8a57090fdcd3b86c9a5b831adfc56389fb",
-  "asset": "updates/WinXP-1.80-patch.zip",
+  "notes": "修复自动更新太慢/更新不了：更新清单与补丁包下载源改为 jsDelivr 优先（raw.githubusercontent 实测 27 秒以上太慢，降为备选，ghfast 最后），清单超时缩短为 6 秒，打开后约 1 秒即可发现新版并开始下载。",
+  "size": 94919,
+  "sha256": "1009cabd583a3c5d4e4f2dd472d0eabdffa78ed675f7bb6a7f232744b45f5d14",
+  "asset": "updates/WinXP-1.81-patch.zip",
   "urls": [
-    "https://raw.githubusercontent.com/aohu20/winxp/main/updates/WinXP-1.80-patch.zip",
-    "https://cdn.jsdelivr.net/gh/aohu20/winxp@main/updates/WinXP-1.80-patch.zip"
+    "https://cdn.jsdelivr.net/gh/aohu20/winxp@main/updates/WinXP-1.81-patch.zip",
+    "https://raw.githubusercontent.com/aohu20/winxp/main/updates/WinXP-1.81-patch.zip",
+    "https://ghfast.top/https://raw.githubusercontent.com/aohu20/winxp/main/updates/WinXP-1.81-patch.zip"
   ],
-  "full_asset": "WinXP-1.80.zip",
-  "full_size": 172487353,
+  "full_asset": "WinXP-1.81.zip",
+  "full_size": 172487534,
   "history": [
+    {
+      "version": "1.80",
+      "date": "2026-12-28",
+      "notes": "IE 下载的第三方软件安装包改为保存进模拟系统 C:\\下载（压缩存进存档 winxp_save.json 的 dl_files 字段，重启仍在），不再落到真实电脑的下载文件夹；在“我的电脑→本地磁盘(C:)→下载”里可看到文件，双击或点“立即运行”时才释放到真实系统并调起安装程序；下载完成弹窗新增“打开所在文件夹”。"
+    },
     {
       "version": "1.79",
       "date": "2026-12-28",
