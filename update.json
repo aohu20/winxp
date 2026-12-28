@@ -1,18 +1,23 @@
 {
-  "version": "1.82",
+  "version": "1.83",
   "date": "2026-12-28",
-  "notes": "更新清单改为多源并发检查（jsDelivr / raw.githubusercontent / ghfast 同时请求，先到的新版直接用，旧缓存则继续等慢源取最高版本），修复 1.78 在部分网络下自动更新等太久、更新不了的问题。",
-  "size": 95243,
-  "sha256": "4793ec9150b61ab68fb779b52adc5fb37eacbe0068d3011488a8a14b2864a87a",
-  "asset": "updates/WinXP-1.82-patch.zip",
+  "notes": "真实程序在模拟系统窗口内运行：C:\\下载 里的 .exe/.msi 双击选“在模拟系统内运行”，真实安装程序/程序的窗口会嵌入当前 XP 窗口页面区显示，随窗口拉伸，关窗自动结束进程；需管理员权限的安装程序自动切回真实窗口并提示 UAC；程序实际仍装在真实 Windows 上。",
+  "size": 97760,
+  "sha256": "1900b2eb5ac6725d0beb5dd5c8010088e4f07432c849ba8c34c149822d2bd07c",
+  "asset": "updates/WinXP-1.83-patch.zip",
   "urls": [
-    "https://cdn.jsdelivr.net/gh/aohu20/winxp@main/updates/WinXP-1.82-patch.zip",
-    "https://raw.githubusercontent.com/aohu20/winxp/main/updates/WinXP-1.82-patch.zip",
-    "https://ghfast.top/https://raw.githubusercontent.com/aohu20/winxp/main/updates/WinXP-1.82-patch.zip"
+    "https://cdn.jsdelivr.net/gh/aohu20/winxp@main/updates/WinXP-1.83-patch.zip",
+    "https://raw.githubusercontent.com/aohu20/winxp/main/updates/WinXP-1.83-patch.zip",
+    "https://ghfast.top/https://raw.githubusercontent.com/aohu20/winxp/main/updates/WinXP-1.83-patch.zip"
   ],
-  "full_asset": "WinXP-1.82.zip",
-  "full_size": 172487894,
+  "full_asset": "WinXP-1.83.zip",
+  "full_size": 172491016,
   "history": [
+    {
+      "version": "1.82",
+      "date": "2026-12-28",
+      "notes": "更新清单改为多源并发检查（jsDelivr / raw.githubusercontent / ghfast 同时请求，先到的新版直接用，旧缓存则继续等慢源取最高版本），修复 1.78 在部分网络下自动更新等太久、更新不了的问题。"
+    },
     {
       "version": "1.81",
       "date": "2026-12-28",
