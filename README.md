@@ -104,5 +104,6 @@ python winxp.py --save D:\xp_save.json  # 可选：指定存档文件位置（�
 - 启动约 3 秒后静默检查；有新版时弹窗询问，确认后在后台下载并校验 sha256，解压到程序目录下的 `winxp_update\` 暂存区。下载完成后只提示“更新已就绪，将在关闭计算机或重新启动时安装”，不会在运行中覆盖任何文件。
 - 安装时机与真实 Windows XP 一致：开始菜单 → 关闭计算机 → 关机/重新启动（或更新提示里点“立即重新启动”）时，关机进度画面显示“正在安装更新，请勿关闭计算机...”，随后覆盖文件并退出/启动新版本。存档 `winxp_save.json`、已装好的 `wheels/` 不受影响。
 - 若下载后直接点窗口关闭、没有关机，下次启动时会先自动完成安装再进入桌面。
+- 真 IE 内核会自动寻找本机上装有 PyQt6-WebEngine 的 Python（包括 `py -0p` 列出的 D:\py312 等），即使双击 `winxp.py` 用的是没装库的 Python（如 3.14）也能打开抖音；离线安装失败时会自动改走在线 PyPI 源重试。
 - 开始菜单 → **Windows Update** 可手动检查；命令行 `python winxp.py --upd` 启动即检查；`--no-upd` 关闭自动检查。
 - 云端清单 `update.json` 字段：`version`、`date`、`notes`、`size`、`sha256`、`asset`、`urls`；更新包为同名结构的 zip（含 `WinXP/winxp.py`、`assets/` 等）。

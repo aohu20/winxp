@@ -20,7 +20,7 @@ import urllib.request
 from html.parser import HTMLParser
 from tkinter import font as tkfont
 
-VERSION = "1.71"
+VERSION = "1.72"
 TASKBAR_H = 30
 
 # ---------------------------------------------------------------- real XP assets
@@ -4175,22 +4175,112 @@ def ie_decompress(data, enc):
     return data
 
 
-def qtweb_available():
+_QT_PY = [False]
+
+
+def _py_has_qtweb(exe):
     try:
-        import importlib.util
-        return bool(importlib.util.find_spec("PyQt6.QtWebEngineWidgets")) and bool(importlib.util.find_spec("PyQt6.QtWebEngineCore"))
+        if os.path.normcase(os.path.abspath(exe)) == os.path.normcase(os.path.abspath(sys.executable)):
+            import importlib.util
+            return bool(importlib.util.find_spec("PyQt6.QtWebEngineWidgets")) and bool(importlib.util.find_spec("PyQt6.QtWebEngineCore"))
+        code = "import importlib.util as u,sys;sys.stdout.write('1' if u.find_spec('PyQt6.QtWebEngineWidgets') and u.find_spec('PyQt6.QtWebEngineCore') else '0')"
+        kw = {}
+        if sys.platform.startswith("win"):
+            kw["creationflags"] = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+        r = subprocess.run([exe, "-c", code], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=20, **kw)
+        return (r.stdout or b"").strip() == b"1"
     except Exception:
         return False
 
 
+def _candidate_pythons():
+    out = []
+    keys = []
+
+    def add(p):
+        try:
+            p = (p or "").strip().strip('"')
+            if not p or not os.path.isfile(p):
+                return
+            k = os.path.normcase(os.path.abspath(p))
+            if k not in keys:
+                keys.append(k)
+                out.append(p)
+        except Exception:
+            pass
+
+    add(sys.executable)
+    if sys.platform.startswith("win"):
+        kw = {"creationflags": getattr(subprocess, "CREATE_NO_WINDOW", 0)}
+        try:
+            r = subprocess.run(["py", "-0p"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=10, **kw)
+            for line in (r.stdout or b"").decode("utf-8", "replace").splitlines():
+                m = re.search(r"[A-Za-z]:\\[^\s]*?python(?:w)?\.exe", line)
+                if m:
+                    add(m.group(0))
+        except Exception:
+            pass
+        try:
+            import winreg
+            for root in (winreg.HKEY_CURRENT_USER, winreg.HKEY_LOCAL_MACHINE):
+                try:
+                    core = winreg.OpenKey(root, "Software\\Python\\PythonCore")
+                except Exception:
+                    continue
+                i = 0
+                while True:
+                    try:
+                        name = winreg.EnumKey(core, i)
+                        i += 1
+                    except Exception:
+                        break
+                    try:
+                        ip = winreg.OpenKey(core, name + "\\InstallPath")
+                    except Exception:
+                        continue
+                    for vn in ("ExecutablePath", ""):
+                        try:
+                            v = winreg.QueryValueEx(ip, vn)[0]
+                            if vn == "" and v and not str(v).lower().endswith(".exe"):
+                                v = os.path.join(str(v), "python.exe")
+                            add(v)
+                        except Exception:
+                            pass
+        except Exception:
+            pass
+        try:
+            import shutil
+            for nm in ("python", "python3", "python3.12", "python3.13"):
+                add(shutil.which(nm))
+        except Exception:
+            pass
+    return out
+
+
+def qtweb_python():
+    if _QT_PY[0] is not False:
+        return _QT_PY[0]
+    _QT_PY[0] = ""
+    for exe in _candidate_pythons():
+        if _py_has_qtweb(exe):
+            _QT_PY[0] = exe
+            break
+    return _QT_PY[0]
+
+
+def qtweb_available():
+    return bool(qtweb_python())
+
+
 def launch_qtweb(url):
     try:
+        py = qtweb_python() or sys.executable
         env = dict(os.environ)
         env["QTWEBENGINE_CHROMIUM_FLAGS"] = (env.get("QTWEBENGINE_CHROMIUM_FLAGS", "") + " --autoplay-policy=no-user-gesture-required").strip()
         flags = 0
         if sys.platform.startswith("win"):
             flags = getattr(subprocess, "DETACHED_PROCESS", 0)
-        subprocess.Popen([sys.executable, os.path.abspath(__file__), "--qtweb", url], env=env,
+        subprocess.Popen([py, os.path.abspath(__file__), "--qtweb", url], env=env,
                          creationflags=flags, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         return True
     except Exception:
@@ -4214,12 +4304,10 @@ def qtweb_install():
     wheels = qtweb_wheels_dir()
     has_wh = qtweb_wheels_present() and sys.platform.startswith("win")
     pkgs = ["PyQt6", "PyQt6-WebEngine"]
-    if has_wh:
-        attempts = [base + ["--no-index", "--find-links", wheels] + pkgs]
-    else:
-        attempts = [base + pkgs,
-                    base + ["-i", "https://pypi.tuna.tsinghua.edu.cn/simple"] + pkgs,
-                    base + ["-i", "https://mirrors.aliyun.com/pypi/simple/"] + pkgs]
+    online = [base + pkgs,
+              base + ["-i", "https://pypi.tuna.tsinghua.edu.cn/simple"] + pkgs,
+              base + ["-i", "https://mirrors.aliyun.com/pypi/simple/"] + pkgs]
+    attempts = ([base + ["--no-index", "--find-links", wheels] + pkgs] + online) if has_wh else online
     msg = ""
     for cmd in attempts:
         try:
