@@ -9,6 +9,7 @@ import math
 import os
 import random
 import re
+import struct
 import subprocess
 import sys
 import threading
@@ -20,7 +21,7 @@ import urllib.request
 from html.parser import HTMLParser
 from tkinter import font as tkfont
 
-VERSION = "1.83"
+VERSION = "1.84"
 TASKBAR_H = 30
 
 # ---------------------------------------------------------------- real XP assets
@@ -1620,6 +1621,7 @@ class StartMenu:
                 dict(label="画图", icon="paint", cmd=lambda: app.open_app("paint")),
                 dict(label="计算器", icon="calc", cmd=lambda: app.open_app("calc")),
                 dict(label="命令提示符", icon="cmd", cmd=lambda: app.open_app("cmd")),
+                dict(label="WINXP-X86 真内核", icon="cmd", cmd=lambda: app.open_app("x86kernel")),
             ]),
             dict(label="游戏", icon="folder", sub=[
                 dict(label="扫雷", icon="mine", cmd=lambda: app.open_app("minesweeper")),
@@ -6893,12 +6895,523 @@ def file_dialog(app, title, init_dir=None, init_file="", on_ok=None, mode="open"
     return win
 
 # ---------------------------------------------------------------- application registry
+# ---------------------------------------------------------------- WINXP-X86 real-mode kernel (pure-Python host + Unicorn x86 CPU)
+X86_BOOT_HEX = (
+    "66e98f0000009057494e585058383600020401000200020080f84000120002000000000000000000800029584e495757"
+    "494e585020583836202046415431362020200000000000004b45524e454c202042494e426f6f74696e672057494e5850"
+    "2d583836206b65726e656c2066726f6d204641543136206469736b2e2e2e0d0a004469736b20626f6f74206661696c75"
+    "72650d0a00fa31c08ed88ec08ed0bc007cfb678815427c0000be537c66e8d7000000b800108ec031dbb8810066e8d800"
+    "0000660f82b500000031ffb910005189febb487cb90b00268a043a0775064643e2f5eb0c5983c720e2e466e98e000000"
+    "59268b451aa3437cb800088ec031dba1437c83f802727783f8f8736d83e802c1e00205a100a3457cb904005153a1457c"
+    "66e8740000005b59725467ff05457c000081c30002e2e4a1437cd1e031d2bb0002f7f383c00152b800208ec031db5aa1"
+    "437cd1e05231d2b90002f7f183c0015a5231db66e8310000005a89d3268b07a3437cb800088ec0eb86ea00000008be81"
+    "7c66e802000000ebfe5056ac84c07406b40ecd10ebf55e5866c331d2b91200f7f188d1fec1a2477c678025477c000001"
+    "d1e888c5678a35477c0000678a15427c0000b80102cd1366c3"
+)
+X86_KERNEL_HEX = (
+    "b800088ed88ec08ed0bcfeffbe810266e817000000be0e0366e80e00000066e81900000066e88b000000ebe95056ac84"
+    "c07406b40ecd10ebf55e5866c3bfbf0430e4cd163c0d743c3c08741c3c2072f03c7f73ecb40ecd1089fb81ebbf0483fb"
+    "3c73dd880547ebd889fb81ebbf0474d04fc60500b008b40ecd10b020cd10b008cd10ebbcc60500b00db40ecd10b00acd"
+    "1066c3803c20750346ebf866c38a043a05750c3c0074044647ebf231c066c3b00108c066c3bebf0466e8d5ffffff803c"
+    "00660f8489010000bf9f048a043c0074143c2074103c6172063c7a77022c2088054746ebe6c6050066e8a5ffffff89f3"
+    "be9f04bf530266e8a1ffffff660f8494000000be9f04bf580266e88effffff660f84a2000000be9f04bf5c0266e87bff"
+    "ffff660f8499000000be9f04bf600266e868ffffff660f8491000000be9f04bf640266e855ffffff660f8489000000be"
+    "9f04bf690266e842ffffff660f848e000000be9f04bf6f0266e82fffffff660f848b000000be9f04bf730266e81cffff"
+    "ff660f84ba000000be130366e89bfeffff66e9ba000000be2e0366e88cfeffffbe420366e883feffffbe850366e87afe"
+    "ffff66e999000000b401cd6066e98f000000b80300cd1066e984000000bed60366e856feffffeb7989da803f007406b4"
+    "02cd60eb6cbe130466e83efeffffeb6189da803f007503ba7802b404cd60eb5189da803f007430b405cd60721fb80010"
+    "8ed88ec09a00010010b800088ed88ec0b00db40ecd10b00acd10eb25be440466e8f7fdffffeb1abe2a0466e8ecfdffff"
+    "eb0fbe550466e8e1fdffffb4ffcd60ebfe66c348454c500044495200434c530056455200545950450057524954450052"
+    "554e0045584954004e4f54452e5458540057494e58502d58383620302e3120287265616c2d6d6f646520783836206b65"
+    "726e656c2c20626f6f7465642066726f6d204641543136206469736b20696d616765290d0a33322d626974206469736b"
+    "2066696c652073617665642061732077696e78705f7838362e696d672c206b65726e656c206c6f616465642062792062"
+    "6f6f7420736563746f722e0d0a00433a5c3e0042616420636f6d6d616e64206f722066696c65206e616d650d0a004845"
+    "4c5020202d20746869732068656c700d0a00444952202f20545950452066696c65202f2052554e2066696c652e434f4d"
+    "202f205752495445205b66696c655d202f20434c53202f20564552202f20455849540d0a0052554e206c6f6164732061"
+    "202e434f4d2070726f6772616d20696e746f203078313030303a307831303020616e642063616c6c732069743b206974"
+    "2072657475726e73207769746820524554462e0d0a0057494e58502d583836206b65726e656c20302e31202020435055"
+    "3a20556e69636f726e207838362020204469736b3a2046415431362031364d420d0a0055736167653a20545950452066"
+    "696c656e616d650d0a0055736167653a2052554e2066696c656e616d652e434f4d0d0a0046696c65206e6f7420666f75"
+    "6e640d0a005368757474696e6720646f776e2057494e58502d5838362e204469736b20696d6167652073617665642e20"
+    "596f752063616e20636c6f736520746869732077696e646f772e0d0a0000000000000000000000000000000000000000"
+    "000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+    "000000000000000000000000000000000000000000000000000000000000000000"
+)
+X86_HELLO_HEX = (
+    "ba0f01b409cd21ba9301b409cd21cb48656c6c6f2066726f6d2061207265616c20783836206d616368696e652d636f64"
+    "652070726f6772616d210d0a4c6f616465642066726f6d204641543136206469736b20627920746865206b65726e656c"
+    "2c2072756e6e696e67206174203078313030303a30783130302c207072696e74696e672076696120494e54203231682e"
+    "0d0a2450726f6772616d2066696e69736865642c2072657475726e696e6720746f206b65726e656c202852455446292e"
+    "2e2e0d0a24"
+)
+X86_README = ("WINXP-X86 disk image (FAT16, 16 MB)\r\n"
+              "Commands: HELP, DIR, TYPE file, RUN file.COM, WRITE [file], CLS, VER, EXIT\r\n"
+              "Kernel and programs are real x86 machine code, executed on Unicorn CPU.\r\n")
+
+
+def x86_has_unicorn():
+    try:
+        import unicorn  # noqa
+        return True
+    except Exception:
+        return False
+
+
+class X86Fat16(object):
+    SEC = 512
+    TOTAL_SEC = 32768
+    SPC = 4
+    RESERVED = 1
+    NFATS = 2
+    ROOTENT = 512
+    SPF = 64
+    ROOT_SECS = 32
+    DATA_START = 161
+    CLUSTER = 2048
+
+    def __init__(self, path, boot_sector):
+        self.path = path
+        self.CLUSTERS = (self.TOTAL_SEC - self.DATA_START) // self.SPC
+        if os.path.isfile(path) and os.path.getsize(path) == self.TOTAL_SEC * self.SEC:
+            with open(path, "rb") as fh:
+                self.img = bytearray(fh.read())
+        else:
+            self.img = bytearray(self.TOTAL_SEC * self.SEC)
+            self.img[0:self.SEC] = boot_sector.ljust(self.SEC, b"\x00")[:self.SEC]
+            fat = bytearray(self.SPF * self.SEC)
+            struct.pack_into("<H", fat, 0, 0xFFF8)
+            struct.pack_into("<H", fat, 2, 0xFFFF)
+            for i in range(self.NFATS):
+                off = (self.RESERVED + i * self.SPF) * self.SEC
+                self.img[off:off + len(fat)] = fat
+            self.flush()
+
+    def flush(self):
+        tmp = self.path + ".tmp"
+        with open(tmp, "wb") as fh:
+            fh.write(self.img)
+        os.replace(tmp, self.path)
+
+    def _fo(self, c):
+        return self.RESERVED * self.SEC + c * 2
+
+    def get_fat(self, c):
+        return struct.unpack_from("<H", self.img, self._fo(c))[0]
+
+    def set_fat(self, c, v):
+        for i in range(self.NFATS):
+            struct.pack_into("<H", self.img, (self.RESERVED + i * self.SPF) * self.SEC + c * 2, v)
+
+    def _root(self):
+        return (self.RESERVED + self.NFATS * self.SPF) * self.SEC
+
+    def entries(self):
+        out = []
+        base = self._root()
+        for i in range(self.ROOTENT):
+            e = self.img[base + i * 32: base + i * 32 + 32]
+            if e[0] == 0:
+                break
+            if e[0] == 0xE5 or e[11] == 0x0F or (e[11] & 0x08):
+                continue
+            nm = e[0:8].decode("ascii", "replace").rstrip()
+            ex = e[8:11].decode("ascii", "replace").rstrip()
+            out.append(dict(slot=i, raw=nm, ext=ex, full=(nm + ("." + ex if ex else "")),
+                            size=struct.unpack_from("<I", e, 28)[0], cluster=struct.unpack_from("<H", e, 26)[0]))
+        return out
+
+    def find(self, fname):
+        n = (fname or "").upper()
+        for e in self.entries():
+            if e["full"] == n:
+                return e
+        return None
+
+    def _chain(self, c):
+        out = []
+        seen = set()
+        while 2 <= c < 0xFFF8 and c not in seen:
+            seen.add(c)
+            out.append(c)
+            c = self.get_fat(c)
+        return out
+
+    def read(self, fname):
+        e = self.find(fname)
+        if not e or e["cluster"] < 2:
+            return None
+        data = bytearray()
+        for c in self._chain(e["cluster"]):
+            off = (self.DATA_START + (c - 2) * self.SPC) * self.SEC
+            data += self.img[off:off + self.CLUSTER]
+        return bytes(data[:e["size"]])
+
+    def _alloc(self, n):
+        need = (n + self.CLUSTER - 1) // self.CLUSTER
+        free = []
+        c = 2
+        while c < 2 + self.CLUSTERS and len(free) < need:
+            if self.get_fat(c) == 0:
+                free.append(c)
+            c += 1
+        if len(free) < need:
+            raise RuntimeError("disk full")
+        for i, c in enumerate(free):
+            self.set_fat(c, free[i + 1] if i + 1 < len(free) else 0xFFFF)
+        return free
+
+    def write(self, fname, data):
+        fs = fname.upper()
+        base_n, ext = (fs.rsplit(".", 1) + [""])[:2] if "." in fs else (fs, "")
+        clean = lambda t: "".join(ch for ch in t if ch.isalnum() or ch in "_~$!#%&'-@^`{}()")
+        n83 = (clean(base_n)[:8].ljust(8) + clean(ext)[:3].ljust(3)).encode("ascii", "replace")
+        e = self.find(fs)
+        base = self._root()
+        if e:
+            for x in self._chain(e["cluster"]):
+                self.set_fat(x, 0)
+            slot = e["slot"]
+            if not data:
+                self.img[base + slot * 32] = 0xE5
+                self.flush()
+                return
+        else:
+            slot = None
+            for i in range(self.ROOTENT):
+                b = self.img[base + i * 32]
+                if b == 0 or b == 0xE5:
+                    slot = i
+                    break
+            if slot is None:
+                raise RuntimeError("root dir full")
+        chain = self._alloc(len(data)) if data else []
+        for i, c in enumerate(chain):
+            off = (self.DATA_START + (c - 2) * self.SPC) * self.SEC
+            chunk = data[i * self.CLUSTER:(i + 1) * self.CLUSTER]
+            self.img[off:off + self.CLUSTER] = chunk.ljust(self.CLUSTER, b"\x00")
+        ent = bytearray(32)
+        ent[0:11] = n83
+        ent[11] = 0x20
+        struct.pack_into("<H", ent, 26, chain[0] if chain else 0)
+        struct.pack_into("<I", ent, 28, len(data))
+        self.img[base + slot * 32: base + slot * 32 + 32] = ent
+        self.flush()
+
+
+class X86VM(object):
+    ROWS = 25
+    COLS = 80
+
+    def __init__(self, img_path, boot):
+        from unicorn import Uc, UC_ARCH_X86, UC_MODE_16, UC_HOOK_INTR, UC_PROT_ALL
+        from unicorn import x86_const as X
+        self.X = X
+        self.fat = X86Fat16(img_path, boot)
+        self.screen = [[" "] * self.COLS for _ in range(self.ROWS)]
+        self.cx = 0
+        self.cy = 0
+        self.keys = []
+        self.halted = False
+        self.uc = Uc(UC_ARCH_X86, UC_MODE_16)
+        self.uc.mem_map(0, 0x110000, UC_PROT_ALL)
+        self.uc.mem_write(0x7C00, bytes(self.fat.img[0:self.fat.SEC]))
+        self.uc.hook_add(UC_HOOK_INTR, self._intr)
+        for r, v in ((X.UC_X86_REG_CS, 0), (X.UC_X86_REG_DS, 0), (X.UC_X86_REG_ES, 0), (X.UC_X86_REG_SS, 0),
+                     (X.UC_X86_REG_SP, 0x7C00), (X.UC_X86_REG_DX, 0x80), (X.UC_X86_REG_IP, 0x7C00)):
+            self.uc.reg_write(r, v)
+
+    def putc(self, ch):
+        if ch == 13:
+            self.cx = 0
+        elif ch == 10:
+            self.cy += 1
+        elif ch == 8:
+            if self.cx > 0:
+                self.cx -= 1
+                self.screen[self.cy % self.ROWS][self.cx] = " "
+        else:
+            if ch < 32 or ch > 126:
+                ch = 32
+            self.screen[self.cy % self.ROWS][self.cx % self.COLS] = chr(ch)
+            self.cx += 1
+            if self.cx >= self.COLS:
+                self.cx = 0
+                self.cy += 1
+        if self.cy >= self.ROWS:
+            self.screen.pop(0)
+            self.screen.append([" "] * self.COLS)
+            self.cy = self.ROWS - 1
+
+    def puts(self, s):
+        for ch in s:
+            self.putc(ord(ch))
+
+    def lines(self):
+        return ["".join(r) for r in self.screen]
+
+    def key(self, ch):
+        self.keys.append(int(ch) & 0xFF)
+
+    def _flag(self, bit, on):
+        X = self.X
+        f = self.uc.reg_read(X.UC_X86_REG_EFLAGS)
+        f = (f | bit) if on else (f & ~bit)
+        self.uc.reg_write(X.UC_X86_REG_EFLAGS, f)
+
+    def _str(self, seg, off):
+        addr = (seg << 4) + (off & 0xFFFF)
+        data = bytearray()
+        for i in range(4096):
+            b = self.uc.mem_read(addr + i, 1)[0]
+            if b == 0:
+                break
+            data.append(b)
+        return bytes(data)
+
+    def _cstr(self, seg, off):
+        addr = (seg << 4) + (off & 0xFFFF)
+        data = bytearray()
+        for i in range(256):
+            b = self.uc.mem_read(addr + i, 1)[0]
+            if b == 0:
+                break
+            data.append(b)
+        return bytes(data).decode("ascii", "replace")
+
+    def _intr(self, uc, intno, ud):
+        X = self.X
+        ax = uc.reg_read(X.UC_X86_REG_AX)
+        ah = (ax >> 8) & 0xFF
+        al = ax & 0xFF
+        if intno == 0x10:
+            if ah == 0x0E:
+                self.putc(al)
+            elif ah == 0x00 and al == 0x03:
+                self.screen = [[" "] * self.COLS for _ in range(self.ROWS)]
+                self.cx = 0
+                self.cy = 0
+            elif ah == 0x02:
+                dx = uc.reg_read(X.UC_X86_REG_DX)
+                self.cx = dx & 0xFF
+                self.cy = (dx >> 8) & 0xFF
+        elif intno == 0x16:
+            if ah in (0x00, 0x01):
+                if self.keys:
+                    k = self.keys.pop(0)
+                    uc.reg_write(X.UC_X86_REG_AX, k)
+                    if ah == 0x01:
+                        self._flag(0x40, False)
+                elif ah == 0x01:
+                    self._flag(0x40, True)
+                else:
+                    uc.reg_write(X.UC_X86_REG_AX, 0)
+        elif intno == 0x13:
+            if ah in (0x02, 0x03):
+                cx = uc.reg_read(X.UC_X86_REG_CX)
+                dx = uc.reg_read(X.UC_X86_REG_DX)
+                sec = cx & 0x3F
+                cyl = ((cx >> 8) & 0xFF) | ((cx & 0xC0) << 2)
+                head = (dx >> 8) & 0xFF
+                lba = (cyl * 2 + head) * 18 + (sec - 1)
+                addr = (uc.reg_read(X.UC_X86_REG_ES) << 4) + uc.reg_read(X.UC_X86_REG_BX)
+                if lba < 0 or lba + al > self.fat.TOTAL_SEC or sec == 0:
+                    self._flag(0x01, True)
+                    uc.reg_write(X.UC_X86_REG_AX, (0x01 << 8) | al)
+                    return
+                if ah == 0x02:
+                    uc.mem_write(addr, bytes(self.fat.img[lba * 512:(lba + al) * 512]))
+                else:
+                    self.fat.img[lba * 512:(lba + al) * 512] = bytes(uc.mem_read(addr, al * 512))
+                    self.fat.flush()
+                self._flag(0x01, False)
+                uc.reg_write(X.UC_X86_REG_AX, al)
+            elif ah == 0x00:
+                self._flag(0x01, False)
+                uc.reg_write(X.UC_X86_REG_AX, 0)
+        elif intno == 0x21:
+            if ah == 0x09:
+                s = self._str(uc.reg_read(X.UC_X86_REG_DS), uc.reg_read(X.UC_X86_REG_DX) & 0xFFFF)
+                for b in s.split(b"$")[0]:
+                    self.putc(b)
+            elif ah == 0x02:
+                self.putc(uc.reg_read(X.UC_X86_REG_DX) & 0xFF)
+            elif ah == 0x4C:
+                self.halted = True
+                uc.emu_stop()
+        elif intno == 0x60:
+            self._svc60(ah)
+
+    def _svc60(self, ah):
+        X = self.X
+        ds = self.uc.reg_read(X.UC_X86_REG_DS)
+        dx = self.uc.reg_read(X.UC_X86_REG_DX) & 0xFFFF
+        if ah == 1:
+            self.puts("\r\n Name      Ext Size  (FAT16 16MB disk, cluster 2KB)\r\n")
+            self.puts(" ---------------------------------------------\r\n")
+            ents = self.fat.entries()
+            for e in ents:
+                self.puts(" %-8s %3s %8d\r\n" % (e["raw"], e["ext"], e["size"]))
+            self.puts(" %d file(s)\r\n" % len(ents))
+        elif ah == 2:
+            nm = self._cstr(ds, dx)
+            data = self.fat.read(nm) if nm else None
+            if data is None:
+                self.puts("File not found: " + nm + "\r\n")
+            else:
+                txt = data.decode("utf-8", "replace").replace("\r\n", "\n").replace("\n", "\r\n")
+                self.puts(txt)
+                if not txt.endswith("\n"):
+                    self.puts("\r\n")
+        elif ah == 4:
+            nm = self._cstr(ds, dx) or "NOTE.TXT"
+            txt = ("WINXP-X86 kernel note file\r\nwritten at %s\r\n" % time.strftime("%Y-%m-%d %H:%M:%S") +
+                   "This content lives in real sectors of the FAT16 disk image (winxp_x86.img),\r\n" +
+                   "written by the kernel through INT 13h BIOS disk writes.\r\n")
+            data = txt.encode("utf-8")
+            try:
+                self.fat.write(nm, data)
+                self.puts("Wrote %s (%d bytes) to FAT16 disk\r\n" % (nm.upper(), len(data)))
+            except Exception as exc:
+                self.puts("Write failed: %s\r\n" % exc)
+        elif ah == 5:
+            nm = self._cstr(ds, dx)
+            data = self.fat.read(nm) if nm else None
+            if data is None or len(data) > 0xE000:
+                self._flag(0x01, True)
+                return
+            self._flag(0x01, False)
+            self.uc.mem_write(0x10100, data + b"\x00")
+        elif ah == 0xFF:
+            self.halted = True
+            self.uc.emu_stop()
+
+    def step(self, count=60000):
+        if self.halted:
+            return
+        X = self.X
+        try:
+            ip = self.uc.reg_read(X.UC_X86_REG_IP)
+            cs = self.uc.reg_read(X.UC_X86_REG_CS)
+            self.uc.emu_start(cs * 16 + ip, 0, count=count)
+        except Exception as exc:
+            if not self.halted:
+                self.puts("\r\n[CPU fault: %s]\r\n" % str(exc)[:80])
+                self.halted = True
+
+
+def build_x86kernel(win, opts):
+    app = win.app
+    if not x86_has_unicorn():
+        def after(res):
+            if res:
+                def work():
+                    try:
+                        subprocess.run([sys.executable, "-m", "pip", "install", "unicorn"], timeout=180,
+                                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                       creationflags=(0x08000000 if sys.platform.startswith("win") else 0))
+                    except Exception:
+                        pass
+                    app._x86_pip_done = True
+                app._x86_pip_done = False
+                threading.Thread(target=work, daemon=True).start()
+
+                def poll():
+                    if app._x86_pip_done:
+                        ok = x86_has_unicorn()
+                        app.msgbox("WINXP-X86", ("unicorn 安装成功，请重新从开始菜单打开 WINXP-X86 真内核。" if ok else
+                                    "unicorn 安装失败，请手动执行：pip install unicorn"), "info" if ok else "error")
+                    else:
+                        win.after(500, poll)
+                win.after(500, poll)
+        app.msgbox("WINXP-X86", "运行真内核需要额外库 unicorn（约 16 MB，pip install unicorn）。\n现在自动安装吗？", "question",
+                   buttons=[("安装", True, True), ("取消", False, False)], on_result=after)
+        return
+    img = os.path.join(winxp_app_dir(), "winxp_x86.img")
+    boot = bytes.fromhex(X86_BOOT_HEX)
+    try:
+        vm = X86VM(img, boot)
+    except Exception as exc:
+        app.msgbox("WINXP-X86", "无法创建虚拟机：\n" + str(exc)[:200], "error")
+        return
+    try:
+        if vm.fat.find("KERNEL.BIN") is None:
+            vm.fat.write("KERNEL.BIN", bytes.fromhex(X86_KERNEL_HEX))
+        if vm.fat.find("HELLO.COM") is None:
+            vm.fat.write("HELLO.COM", bytes.fromhex(X86_HELLO_HEX))
+        if vm.fat.find("README.TXT") is None:
+            vm.fat.write("README.TXT", X86_README.encode("utf-8"))
+    except Exception:
+        pass
+    cv = tk.Canvas(win.content, bg="#000000", highlightthickness=0, bd=0)
+    cv.pack(fill="both", expand=True)
+    font = Fm(10)
+    st = dict(cw=8, ch=16, step=35000)
+    try:
+        st["cw"] = max(6, tkfont.Font(font=font).measure("M"))
+    except Exception:
+        pass
+
+    def draw():
+        cv.delete("all")
+        for i, ln in enumerate(vm.lines()):
+            if ln.strip():
+                cv.create_text(8, 8 + i * st["ch"], text=ln.rstrip(), anchor="nw", fill="#C8C8C8", font=font)
+        cx = min(vm.cx, vm.COLS - 1)
+        cy = min(vm.cy, vm.ROWS - 1)
+        x = 8 + cx * st["cw"]
+        y = 8 + cy * st["ch"]
+        cv.create_rectangle(x, y + 2, x + st["cw"], y + st["ch"] - 2, fill="#C8C8C8", outline="")
+
+    def advance(n=2):
+        for _ in range(n):
+            vm.step(st["step"])
+            if vm.halted:
+                break
+
+    def tick():
+        if not getattr(win, "alive", False):
+            return
+        if not vm.halted:
+            advance(2)
+        draw()
+        try:
+            win.after(30, tick)
+        except Exception:
+            pass
+
+    def on_key(e):
+        ks = e.keysym
+        if ks == "Return":
+            vm.key(13)
+        elif ks == "BackSpace":
+            vm.key(8)
+        elif ks == "space":
+            vm.key(32)
+        elif getattr(e, "char", "") and len(e.char) == 1 and 32 <= ord(e.char) < 127:
+            vm.key(ord(e.char))
+        else:
+            return "break"
+        advance(3)
+        draw()
+        return "break"
+
+    cv.bind("<Button-1>", lambda e: (cv.focus_set(), None))
+    cv.bind("<Key>", on_key)
+    try:
+        win.after(150, lambda: (cv.focus_set() if win.alive else None))
+    except Exception:
+        pass
+    tick()
+
+
+
 APP_REG = {
     "notepad": dict(title="无标题 - 记事本", icon="notepad", w=620, h=440, build=build_notepad, single=False),
     "calc": dict(title="计算器", icon="calc", w=272, h=286, build=build_calc, single=True, resizable=False),
     "minesweeper": dict(title="扫雷", icon="mine", w=202, h=293, build=build_minesweeper, single=True, resizable=False),
     "paint": dict(title="未命名 - 画图", icon="paint", w=712, h=592, build=build_paint, single=True),
     "cmd": dict(title="命令提示符", icon="cmd", w=660, h=420, build=build_cmd, single=False),
+    "x86kernel": dict(title="WINXP-X86 真内核", icon="cmd", w=700, h=520, build=build_x86kernel, single=True),
     "mycomputer": dict(title="我的电脑", icon="computer", w=780, h=520, build=build_explorer, single=True,
                        opts=dict(view="mycomputer")),
     "mydocs": dict(title="我的文档", icon="docs", w=780, h=500, build=build_explorer, single=True,
