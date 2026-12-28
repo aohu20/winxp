@@ -33,7 +33,7 @@ python winxp.py --save D:\xp_save.json  # 可选：指定存档文件位置（�
 | 画图 | 铅笔/刷子/橡皮/直线/矩形/椭圆、28 色板（左键前景/右键背景）、5 档线宽、撤销、清空、另存为 PNG、坐标状态栏 |
 | 命令提示符 | 虚拟文件系统，`dir/cd/cls/echo/ver/date/time/whoami/hostname/ipconfig/ping/type/tree/tasklist/systeminfo/title/start/help/exit`、上下键历史 |
 | 资源管理器 | 我的电脑 / 我的文档 / 我的图片 / 我的音乐 / 回收站、虚拟磁盘与真实目录浏览、地址栏、后退/前进/向上、左侧任务面板 |
-| Internet Explorer | 工具栏、地址栏、前进后退、刷新(F5)、收藏夹、滚动条；地址栏输入网址可打开**真实网页**（urllib 抓取 + 轻量 HTML 排版：标题/段落/列表/表格/粗斜体/链接/图片），输入关键词回车用必应搜索；保留本地欢迎页、必应搜索页、本地文件(file://)、无法显示网页(错误页)；不执行 JavaScript，遇到全靠脚本生成的站点（抖音、B站、微博等）显示“此网页需要 JavaScript”提示页；装了随包附带的真 IE 内核（PyQt6 + QtWebEngine/Chromium）后，http(s) 网址改用真内核独立窗口打开，可显示抖音等脚本网页并播放视频 |
+| Internet Explorer | 工具栏、地址栏、前进后退、刷新(F5)、收藏夹、滚动条；地址栏输入网址可打开**真实网页**（urllib 抓取 + 轻量 HTML 排版：标题/段落/列表/表格/粗斜体/链接/图片），输入关键词回车用必应搜索；保留本地欢迎页、必应搜索页、本地文件(file://)、无法显示网页(错误页)；不执行 JavaScript，遇到全靠脚本生成的站点（抖音、B站、微博等）显示“此网页需要 JavaScript”提示页；装了随包附带的真 IE 内核（PyQt6 + QtWebEngine/Chromium）后，http(s) 网址在 Windows 下用真内核**内嵌**在当前 IE 窗口页面区显示（其他系统回退为独立窗口），可显示抖音等脚本网页并播放视频；IE 工具栏的后退/前进/刷新/停止/主页、地址栏、窗口标题与地址栏文字都与内嵌内核双向同步 |
 | Windows Media Player | 可视化柱状频谱、播放列表、上一曲/播放暂停/停止/下一曲、进度条与时间 |
 | 系统属性 | 常规、计算机名 两个页签 |
 | 显示 属性 | 11 张官方壁纸列表（带滚动条）与真实缩略图实时预览、应用即换壁纸 |
@@ -57,7 +57,7 @@ python winxp.py --save D:\xp_save.json  # 可选：指定存档文件位置（�
 `wheels/` 里放着 Windows 64 位版 PyQt6 + QtWebEngine（Chromium 内核）的完整离线安装包（约 152 MB，支持 Python 3.8–3.13）：PyQt6 6.7.1、PyQt6-Qt6 6.7.3、PyQt6-WebEngine 6.7.0、PyQt6-WebEngine-Qt6 6.7.3、PyQt6-WebEngineSubwheel-Qt6 6.7.3（WebEngine 核心二进制，不能少）以及 PyQt6-sip 13.8–13.13。
 
 - **首次启动**会自动弹窗询问是否安装（约 1~3 分钟，离线，只装到本机 Python 环境）；选“以后再说”不影响使用，也可随时在 IE 菜单 `工具 → 安装真 IE 内核` 手动安装。
-- 安装后：IE 地址栏输入 `http(s)://` 网址会用独立的 **Chromium 内核窗口**（标题“Microsoft Internet Explorer”，带后退/前进/刷新/停止/地址栏/主页）打开，可执行 JavaScript、播放视频，**抖音 www.douyin.com 可以正常打开播放**；想用回静态阅读器可在 `工具 → 用内置阅读器打开当前网页` 或真内核页里的链接。
+- 安装后：IE 地址栏输入 `http(s)://` 网址会在 Windows 下把 **Chromium 内核（QtWebEngine）内嵌进当前 IE 窗口的页面区**显示：子进程以 `--qtweb URL --embed <父窗口句柄>` 启动，通过 Win32 `SetParent` 把内核窗口设为 IE 页面区子窗口（去掉标题栏/边框，`WS_CHILD`），内核每 120ms 跟随父窗口客户区尺寸自动拉伸，窗口拖动/缩放/最大化、最小化自动随动；IE 窗口的工具栏（后退/前进/刷新/停止/主页）、地址栏回车跳转通过命令文件下发给内核，内核把当前网址与标题写回状态文件，地址栏与窗口标题实时同步；关闭 IE 或返回本地页面会结束内核进程。可执行 JavaScript、播放视频，**抖音 www.douyin.com 可以正常打开播放**；macOS/Linux 下回退为独立的内核窗口。想用回静态阅读器可在 `工具 → 用内置阅读器打开当前网页` 或真内核页里的链接。
 - 未安装时一切照旧：内置阅读器（纯标准库）+ “用系统浏览器打开”按钮。
 - 也可以手动安装：`python -m pip install --no-index --find-links wheels PyQt6 PyQt6-WebEngine`（或删掉 `wheels/` 后在 IE 里点安装，会联网下载最新版）。
 
@@ -96,6 +96,7 @@ python winxp.py --save D:\xp_save.json  # 可选：指定存档文件位置（�
 - Internet Explorer 地址栏可打开真实网页：Python 标准库 `urllib` 抓取 HTML，内置轻量排版器显示标题、段落、列表、表格、粗斜体、链接与图片，支持滚动、点击链接跳转、前进/后退/刷新（地址栏输入关键词回车会用必应 cn.bing.com 搜索）。不执行 JavaScript，不支持 CSS 布局、视频、Cookie 与登录；抖音（www.douyin.com）这类页面返回的是带反爬脚本的空壳，内置阅读器识别后显示“此网页需要 JavaScript”页，可用“真 IE 内核”（PyQt6-WebEngine/Chromium，随包的 wheels 离线安装）或“用系统浏览器打开”（菜单 工具 → 用系统浏览器打开当前网页）来正常显示和播放；断网或打不开时显示“无法显示网页”错误页。WMP 的播放列表仍为本地演示内容。
 - 音效仅在 Windows 上播放（`winsound`）；Linux / macOS 下自动静默，无任何报错。
 - 默认以 1024×768 窗口启动（不是全屏），可以直接拖动窗口边框拉伸/最大化，桌面壁纸、桌面图标列数、任务栏、已打开窗口（含最大化窗口）会自动随新尺寸重排，最小 800×600。
+- 真 IE 内核在 Windows 下默认内嵌在 IE 窗口内显示（不再新开独立窗口），只有非 Windows 系统或内嵌启动失败时才回退为独立窗口。
 - 新点开的窗口始终叠放在旧窗口前面：打开应用（开始菜单、桌面图标、快捷启动、窗口内跳转）时会把新窗口提到最上层，并在空闲与 60ms 后再确认一次；启动时主窗口、真 IE 内核窗口也会主动切到前台（Windows 下调用 SetForegroundWindow / 临时置顶），不会藏在已有窗口后面。
 - `shots/` 目录内为 `--shot` 生成的 17 张实际运行截图（已使用真实 XP 素材）。
 ## 云端更新（V1.7 起）

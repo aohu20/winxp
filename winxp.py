@@ -20,7 +20,7 @@ import urllib.request
 from html.parser import HTMLParser
 from tkinter import font as tkfont
 
-VERSION = "1.76"
+VERSION = "1.77"
 TASKBAR_H = 30
 
 # ---------------------------------------------------------------- real XP assets
@@ -182,20 +182,45 @@ def top_widget(w):
     w.tk.call("raise", w._w)
 
 
+def win32_u32():
+    import ctypes
+    from ctypes import wintypes
+    u = ctypes.windll.user32
+    try:
+        u.SetWindowLongW.argtypes = [wintypes.HWND, ctypes.c_int, wintypes.LONG]
+        u.SetWindowLongW.restype = wintypes.LONG
+        u.SetWindowPos.argtypes = [wintypes.HWND, wintypes.HWND, ctypes.c_int, ctypes.c_int,
+                                   ctypes.c_int, ctypes.c_int, ctypes.c_uint]
+        u.SetWindowPos.restype = wintypes.BOOL
+        u.SetParent.argtypes = [wintypes.HWND, wintypes.HWND]
+        u.SetParent.restype = wintypes.HWND
+        u.GetClientRect.argtypes = [wintypes.HWND, ctypes.c_void_p]
+        u.GetClientRect.restype = wintypes.BOOL
+        u.IsWindow.argtypes = [wintypes.HWND]
+        u.IsWindow.restype = wintypes.BOOL
+        u.GetParent.argtypes = [wintypes.HWND]
+        u.GetParent.restype = wintypes.HWND
+        u.ShowWindow.argtypes = [wintypes.HWND, ctypes.c_int]
+        u.BringWindowToTop.argtypes = [wintypes.HWND]
+        u.SetForegroundWindow.argtypes = [wintypes.HWND]
+    except Exception:
+        pass
+    return u
+
+
 def win32_force_foreground(hwnd):
     if not sys.platform.startswith("win"):
         return
     try:
         import ctypes
-        u = ctypes.windll.user32
+        u = win32_u32()
         try:
             parent = u.GetParent(hwnd)
             if parent:
                 hwnd = parent
         except Exception:
             pass
-        for fn in (lambda: u.ShowWindow(hwnd, 9), lambda: u.keybd_event(0x12, 0, 0, 0),
-                   lambda: u.SetForegroundWindow(hwnd), lambda: u.keybd_event(0x12, 0, 2, 0),
+        for fn in (lambda: u.ShowWindow(hwnd, 9), lambda: u.SetForegroundWindow(hwnd),
                    lambda: u.BringWindowToTop(hwnd),
                    lambda: u.SetWindowPos(hwnd, -1, 0, 0, 0, 0, 3),
                    lambda: u.SetWindowPos(hwnd, -2, 0, 0, 0, 0, 3)):
@@ -4358,19 +4383,33 @@ def qtweb_available():
     return bool(qtweb_python())
 
 
+def _spawn_qtweb(args_tail):
+    py = qtweb_python() or sys.executable
+    env = dict(os.environ)
+    env["QTWEBENGINE_CHROMIUM_FLAGS"] = (env.get("QTWEBENGINE_CHROMIUM_FLAGS", "") + " --autoplay-policy=no-user-gesture-required").strip()
+    flags = 0
+    if sys.platform.startswith("win"):
+        flags = getattr(subprocess, "DETACHED_PROCESS", 0) | getattr(subprocess, "CREATE_NO_WINDOW", 0)
+    return subprocess.Popen([py, os.path.abspath(__file__)] + args_tail, env=env,
+                            creationflags=flags, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
 def launch_qtweb(url):
     try:
-        py = qtweb_python() or sys.executable
-        env = dict(os.environ)
-        env["QTWEBENGINE_CHROMIUM_FLAGS"] = (env.get("QTWEBENGINE_CHROMIUM_FLAGS", "") + " --autoplay-policy=no-user-gesture-required").strip()
-        flags = 0
-        if sys.platform.startswith("win"):
-            flags = getattr(subprocess, "DETACHED_PROCESS", 0)
-        subprocess.Popen([py, os.path.abspath(__file__), "--qtweb", url], env=env,
-                         creationflags=flags, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        _spawn_qtweb(["--qtweb", url])
         return True
     except Exception:
         return False
+
+
+def launch_qtweb_embed(url, hwnd, cmd_file, state_file):
+    if not sys.platform.startswith("win"):
+        return None
+    try:
+        return _spawn_qtweb(["--qtweb", url, "--embed", str(int(hwnd)),
+                             "--embed-cmd", cmd_file, "--embed-state", state_file])
+    except Exception:
+        return None
 
 
 def qtweb_wheels_dir():
@@ -4407,10 +4446,10 @@ def qtweb_install():
     return False, msg
 
 
-def run_qtweb(url):
+def run_qtweb(url, embed=0, cmd_file="", state_file=""):
     os.environ.setdefault("QTWEBENGINE_CHROMIUM_FLAGS", "--autoplay-policy=no-user-gesture-required")
     try:
-        from PyQt6.QtCore import QTimer, QUrl
+        from PyQt6.QtCore import Qt, QTimer, QUrl
         import ctypes
         from PyQt6.QtGui import QAction
         from PyQt6.QtWebEngineCore import QWebEngineSettings
@@ -4427,7 +4466,16 @@ def run_qtweb(url):
             return self
 
     win = QMainWindow()
+    if embed:
+        try:
+            win.setWindowFlags(win.windowFlags() | Qt.WindowType.FramelessWindowHint)
+        except Exception:
+            pass
     view = _View(win)
+    try:
+        win.setCentralWidget(view)
+    except Exception:
+        pass
     try:
         prof = view.page().profile()
         ua = re.sub(r"\s*QtWebEngine/\S+", "", prof.userAgent() or "")
@@ -4448,7 +4496,8 @@ def run_qtweb(url):
         pass
     bar = QToolBar("导航")
     bar.setMovable(False)
-    win.addToolBar(bar)
+    if not embed:
+        win.addToolBar(bar)
     act = QAction("后退", win)
     act.triggered.connect(view.back)
     bar.addAction(act)
@@ -4479,6 +4528,108 @@ def run_qtweb(url):
     bar.addAction(act)
     view.urlChanged.connect(lambda u: addr.setText(u.toString()))
     view.titleChanged.connect(lambda t: win.setWindowTitle(((t or url) + " - Microsoft Internet Explorer")[:110]))
+    if embed:
+        view.setUrl(QUrl(url))
+        win.resize(800, 600)
+        win.show()
+        uh = dict(hwnd=0, u=None)
+        try:
+            import ctypes
+            u = win32_u32()
+            hwnd = int(win.winId())
+            GWL_STYLE = -16
+            style = u.GetWindowLongW(hwnd, GWL_STYLE)
+            style &= ~0x00C00000
+            style &= ~0x00CF0000
+            style &= ~0x00040000
+            style &= ~0x00010000
+            style &= ~0x00000080
+            style |= 0x40000000 | 0x10000000 | 0x02000000
+            u.SetWindowLongW(hwnd, GWL_STYLE, style)
+            u.SetParent(hwnd, int(embed))
+            rc = (ctypes.c_long * 4)()
+            u.GetClientRect(int(embed), ctypes.byref(rc))
+            u.SetWindowPos(hwnd, 0, 0, 0, max(50, rc[2]), max(50, rc[3]), 0x0004 | 0x0020 | 0x0040)
+            uh["hwnd"] = hwnd
+            uh["u"] = u
+        except Exception:
+            pass
+
+        def write_state():
+            if not state_file:
+                return
+            try:
+                txt = "url\t%s\ntitle\t%s\n" % (view.url().toString(),
+                                                (view.title() or url).replace("\n", " ").replace("\t", " "))
+                tmp = state_file + ".tmp"
+                with open(tmp, "w", encoding="utf-8") as fh:
+                    fh.write(txt)
+                os.replace(tmp, state_file)
+            except Exception:
+                pass
+
+        view.urlChanged.connect(lambda _u: write_state())
+        view.titleChanged.connect(lambda _t: write_state())
+        write_state()
+        box = dict(last_cmd="", w=0, h=0)
+
+        def tick_embed():
+            u = uh["u"]
+            hwnd = uh["hwnd"]
+            if u is not None and hwnd:
+                try:
+                    if not u.IsWindow(int(embed)):
+                        app.quit()
+                        return
+                    rc = (ctypes.c_long * 4)()
+                    u.GetClientRect(int(embed), ctypes.byref(rc))
+                    w, h = max(50, rc[2]), max(50, rc[3])
+                    if (w, h) != (box["w"], box["h"]):
+                        box["w"], box["h"] = w, h
+                        u.SetWindowPos(hwnd, 0, 0, 0, w, h, 0x0004 | 0x0010 | 0x0020 | 0x0002)
+                except Exception:
+                    pass
+            if cmd_file:
+                try:
+                    cmd = ""
+                    if os.path.isfile(cmd_file):
+                        with open(cmd_file, "r", encoding="utf-8") as fh:
+                            raw = fh.read().strip()
+                        if raw:
+                            cmd = raw.split("|", 1)[1] if "|" in raw else raw
+                    if not cmd:
+                        box["last_cmd"] = ""
+                    elif cmd != box["last_cmd"]:
+                        box["last_cmd"] = cmd
+                        low = cmd.lower()
+                        if low.startswith("url:"):
+                            view.setUrl(QUrl(ie_norm_url(cmd[4:].strip())))
+                        elif low == "back":
+                            view.back()
+                        elif low == "forward":
+                            view.forward()
+                        elif low == "refresh":
+                            view.reload()
+                        elif low == "stop":
+                            view.stop()
+                        with open(cmd_file, "w", encoding="utf-8") as fh:
+                            fh.write("")
+                except Exception:
+                    pass
+
+        tm = QTimer()
+        tm.timeout.connect(tick_embed)
+        tm.start(120)
+
+        def _embed_focus():
+            try:
+                win.activateWindow()
+                win.raise_()
+            except Exception:
+                pass
+        QTimer.singleShot(200, _embed_focus)
+        return app.exec()
+
     view.setUrl(QUrl(url))
     win.setWindowTitle((url + " - Microsoft Internet Explorer")[:110])
     win.resize(1100, 760)
@@ -4492,7 +4643,7 @@ def run_qtweb(url):
         if sys.platform.startswith("win"):
             try:
                 h = int(win.winId())
-                u = ctypes.windll.user32
+                u = win32_u32()
                 u.ShowWindow(h, 9)
                 u.BringWindowToTop(h)
                 u.SetForegroundWindow(h)
@@ -4808,7 +4959,8 @@ def _ie_word_units(text):
 def build_ie(win, opts):
     app = win.app
     st = dict(hist=[], hidx=-1, page=dict(kind="home"), links=[], W=700, todo=[], job=0, imgcache={},
-              img_n=0, widgets=[], installing=False)
+              img_n=0, widgets=[], installing=False,
+              emb=dict(proc=None, holder=None, cmd_file="", state_file="", last_url="", last_title="", seq=0))
     addr_var = tk.StringVar()
 
     tb = tk.Canvas(win.content, height=48, bg="#ECE9D8", highlightthickness=0, bd=0)
@@ -4903,12 +5055,18 @@ def build_ie(win, opts):
     def on_tb(e):
         for x0, y0, x1, y1, key in TB_HITS:
             if x0 <= e.x <= x1 and y0 <= e.y <= y1:
-                if key == "back" and st["hidx"] > 0:
-                    st["hidx"] -= 1
-                    show(st["hist"][st["hidx"]], push=False)
-                elif key == "forward" and st["hidx"] < len(st["hist"]) - 1:
-                    st["hidx"] += 1
-                    show(st["hist"][st["hidx"]], push=False)
+                if key == "back":
+                    if embed_alive():
+                        embed_cmd("back")
+                    elif st["hidx"] > 0:
+                        st["hidx"] -= 1
+                        show(st["hist"][st["hidx"]], push=False)
+                elif key == "forward":
+                    if embed_alive():
+                        embed_cmd("forward")
+                    elif st["hidx"] < len(st["hist"]) - 1:
+                        st["hidx"] += 1
+                        show(st["hist"][st["hidx"]], push=False)
                 elif key == "refresh":
                     refresh()
                 elif key == "home":
@@ -4918,8 +5076,11 @@ def build_ie(win, opts):
                 elif key == "favs":
                     app.msgbox("收藏夹", "收藏夹中的链接：\n· 欢迎页（本地）\n· 必应搜索（联网）\n· 示例网站 http://example.com/", "info")
                 elif key == "stop":
-                    st["job"] += 1
-                    stat_lbl.configure(text="已停止")
+                    if embed_alive():
+                        embed_cmd("stop")
+                    else:
+                        st["job"] += 1
+                        stat_lbl.configure(text="已停止")
                 return
 
     # ---- text layout on the page canvas
@@ -5062,12 +5223,141 @@ def build_ie(win, opts):
         full = urllib.parse.urljoin(base, h) if base.startswith(("http://", "https://", "file://")) else h
         go(full)
 
+    # ---- embedded real IE kernel (Windows: Chromium HWND parented into this window)
+    def embed_alive():
+        e = st["emb"]
+        try:
+            return bool(e.get("holder") is not None and e.get("proc") is not None and e["proc"].poll() is None)
+        except Exception:
+            return False
+
+    def embed_cmd(cmd):
+        e = st["emb"]
+        if not embed_alive():
+            return False
+        try:
+            e["seq"] += 1
+            tmp = e["cmd_file"] + ".tmp"
+            with open(tmp, "w", encoding="utf-8") as fh:
+                fh.write("%d|%s\n" % (e["seq"], cmd))
+            os.replace(tmp, e["cmd_file"])
+            return True
+        except Exception:
+            return False
+
+    def stop_embed():
+        e = st["emb"]
+        h = e.get("holder")
+        e["holder"] = None
+        if h is not None:
+            try:
+                h.destroy()
+            except Exception:
+                pass
+        p = e.get("proc")
+        e["proc"] = None
+        if p is not None:
+            try:
+                if p.poll() is None:
+                    p.terminate()
+            except Exception:
+                pass
+        for k in ("cmd_file", "state_file"):
+            fp = e.get(k)
+            if fp:
+                for x in (fp, fp + ".tmp"):
+                    try:
+                        os.remove(x)
+                    except Exception:
+                        pass
+        e["cmd_file"] = ""
+        e["state_file"] = ""
+        e["last_url"] = ""
+        e["last_title"] = ""
+
+    def start_embed(url, push=True):
+        stop_embed()
+        if not sys.platform.startswith("win") or not qtweb_available():
+            return False
+        holder = None
+        try:
+            import tempfile
+            holder = tk.Frame(page_frame, bg="#FFFFFF")
+            holder.place(x=0, y=0, relwidth=1, relheight=1)
+            holder.lift()
+            holder.update_idletasks()
+            app.root.update_idletasks()
+            base = os.path.join(tempfile.gettempdir(), "winxp_emb_%d_%d" % (os.getpid(), int(time.time() * 1000) % 1000000))
+            cmd_file = base + ".cmd"
+            state_file = base + ".state"
+            with open(cmd_file, "w", encoding="utf-8") as fh:
+                fh.write("")
+            proc = launch_qtweb_embed(url, holder.winfo_id(), cmd_file, state_file)
+            if proc is None:
+                raise RuntimeError("spawn failed")
+            st["emb"].update(proc=proc, holder=holder, cmd_file=cmd_file, state_file=state_file, last_url=url)
+            show(dict(kind="qtembed", url=url, title="真 IE 内核"), push=push)
+            stat_lbl.configure(text="正在用真 IE 内核加载网页...")
+            return True
+        except Exception:
+            stop_embed()
+            return False
+
+    def poll_embed():
+        e = st["emb"]
+        if e.get("holder") is None:
+            return
+        if e.get("proc") is not None and e["proc"].poll() is not None:
+            old = st["page"] if st["page"].get("kind") == "qtembed" else {}
+            stop_embed()
+            if win.alive and st["page"].get("kind") == "qtembed":
+                show(dict(kind="qt", url=old.get("url", ""), title="真 IE 内核已退出"), push=False)
+            return
+        try:
+            sf = e.get("state_file") or ""
+            if sf and os.path.isfile(sf):
+                with open(sf, "r", encoding="utf-8", errors="replace") as fh:
+                    lines = fh.read().splitlines()
+                d = {}
+                for ln in lines:
+                    if "\t" in ln:
+                        k, val = ln.split("\t", 1)
+                        d[k] = val
+                u = d.get("url", "")
+                if u and u.startswith(("http://", "https://", "file://")) and u != e.get("last_url"):
+                    e["last_url"] = u
+                    if st["page"].get("kind") == "qtembed":
+                        st["page"]["url"] = u
+                    try:
+                        if win.focus_get() is not addr_entry:
+                            addr_var.set(u)
+                    except Exception:
+                        pass
+                t = d.get("title", "")
+                if t and t != e.get("last_title"):
+                    e["last_title"] = t
+                    if st["page"].get("kind") == "qtembed":
+                        st["page"]["title"] = t
+                    try:
+                        win.set_title((t or "Microsoft Internet Explorer")[:90] + " - Microsoft Internet Explorer")
+                    except Exception:
+                        pass
+        except Exception:
+            pass
+
     # ---- network loading (background thread -> polled on the Tk thread)
     def open_url(url, push=True, force_reader=False):
-        if not force_reader and url.startswith(("http://", "https://")) and qtweb_available():
-            if launch_qtweb(url):
-                show(dict(kind="qt", url=url, title="真 IE 内核"), push=push)
+        if not force_reader and url.startswith(("http://", "https://")):
+            if embed_alive():
+                embed_cmd("url:" + url)
+                stat_lbl.configure(text="正在用真 IE 内核打开网页...")
                 return
+            if qtweb_available():
+                if start_embed(url, push):
+                    return
+                if launch_qtweb(url):
+                    show(dict(kind="qt", url=url, title="真 IE 内核"), push=push)
+                    return
         st["job"] += 1
         myjob = st["job"]
         stat_lbl.configure(text="\u6b63\u5728\u6253\u5f00\u7f51\u9875 " + truncate(url, F(8), 260) + " ...")
@@ -5122,6 +5412,7 @@ def build_ie(win, opts):
                 fn()
             except Exception:
                 pass
+        poll_embed()
         if win.alive:
             win.after(60, poll_jobs)
 
@@ -5186,6 +5477,11 @@ def build_ie(win, opts):
         if not qtweb_available():
             start_qt_install()
             return
+        if embed_alive():
+            embed_cmd("url:" + u)
+            return
+        if start_embed(u, False):
+            return
         if launch_qtweb(u):
             show(dict(kind="qt", url=u, title="真 IE 内核"), push=False)
         else:
@@ -5204,6 +5500,9 @@ def build_ie(win, opts):
             stat_lbl.configure(text="\u672a\u80fd\u8c03\u7528\u7cfb\u7edf\u6d4f\u89c8\u5668")
 
     def refresh():
+        if embed_alive():
+            embed_cmd("refresh")
+            return
         pg = st["page"]
         if pg.get("kind") in ("web", "webimg", "needsjs") and pg.get("url", "").startswith(("http://", "https://")):
             open_url(pg["url"], push=False)
@@ -5349,13 +5648,16 @@ def build_ie(win, opts):
             st["widgets"].append(btn2)
             c.create_text(28, 228, text=pg.get("url", ""), anchor="w", fill="#1A4FD0", font=F(9))
             link(28, 262, "\u2190 \u8fd4\u56de\u6b22\u8fce\u9875", lambda: navigate(dict(kind="home")))
+        elif kind == "qtembed":
+            title = pg.get("title") or "\u771f IE \u5185\u6838"
+            c.create_text(24, 30, text="\u6b63\u5728\u7528\u771f IE \u5185\u6838\uff08Chromium\uff09\u663e\u793a\u7f51\u9875...", anchor="w", fill="#555555", font=F(10))
         elif kind == "qt":
             title = "真 IE 内核 - Microsoft Internet Explorer"
             c.create_text(28, 34, text="已用真 IE 内核（Chromium）打开此网址", anchor="w", fill="#000000", font=(UI_FONT, 17, "bold"))
             c.create_line(28, 62, W - 28, 62, fill="#CCCCCC")
-            c.create_text(28, 92, text="网页显示在一个独立的 Microsoft Internet Explorer 窗口中，支持 JavaScript、视频播放与登录。", anchor="w", fill="#222222", font=F(10))
+            c.create_text(28, 92, text="网页已用真 IE 内核（Chromium）显示，支持 JavaScript、视频播放与登录；Windows 下内嵌在当前窗口内显示，其他系统为独立窗口。", anchor="w", fill="#222222", font=F(10))
             c.create_text(28, 122, text=pg.get("url", ""), anchor="w", fill="#1A4FD0", font=F(9))
-            b1 = XPButton(c, "再次用真内核打开", command=lambda u=pg.get("url", ""): launch_qtweb(u), width=124, height=26)
+            b1 = XPButton(c, "再次用真内核打开", command=lambda u=pg.get("url", ""): open_with_qt(u), width=124, height=26)
             c.create_window(28, 152, window=b1, anchor="nw")
             st["widgets"].append(b1)
             link(28, 206, "改用内置阅读器打开（不执行 JavaScript）", lambda u=pg.get("url", ""): open_url(u, push=False, force_reader=True))
@@ -5409,6 +5711,8 @@ def build_ie(win, opts):
         c.yview_moveto(0)
 
     def show(pg, push=True):
+        if pg.get("kind") != "qtembed" and st["emb"].get("holder") is not None:
+            stop_embed()
         if push:
             st["hist"] = st["hist"][:st["hidx"] + 1]
             st["hist"].append(pg)
@@ -5435,6 +5739,11 @@ def build_ie(win, opts):
 
     page.bind("<Button-1>", on_page_click)
     page.bind("<Motion>", on_page_motion)
+    def _ie_cleanup():
+        stop_embed()
+        return True
+
+    win.before_close = _ie_cleanup
     win.ie_nav = lambda url: go(url)
     win.ie_go = go
     win.ie_st = st
@@ -7684,11 +7993,14 @@ def main():
     ap.add_argument("--shot", default="", metavar="DIR", help="run scripted demos, save screenshots into DIR and exit")
     ap.add_argument("--save", default="", metavar="FILE", help="save data file (default: winxp_save.json next to winxp.py)")
     ap.add_argument("--qtweb", default="", metavar="URL", help="open URL in the PyQt6 QtWebEngine kernel window (used by the IE app)")
+    ap.add_argument("--embed", type=int, default=0, help="(internal) parent window handle to embed the QtWebEngine view into")
+    ap.add_argument("--embed-cmd", default="", help="(internal) command file for the embedded view")
+    ap.add_argument("--embed-state", default="", help="(internal) state file written by the embedded view")
     ap.add_argument("--upd", action="store_true", help="check for cloud updates right after startup")
     ap.add_argument("--no-upd", action="store_true", help="skip the automatic cloud update check at startup")
     args = ap.parse_args()
     if args.qtweb:
-        sys.exit(run_qtweb(args.qtweb))
+        sys.exit(run_qtweb(args.qtweb, args.embed, args.embed_cmd, args.embed_state))
     if args.save:
         os.environ["WINXP_SAVE"] = args.save
     if args.classic:
