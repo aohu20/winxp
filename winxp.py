@@ -20,7 +20,7 @@ import urllib.request
 from html.parser import HTMLParser
 from tkinter import font as tkfont
 
-VERSION = "1.78"
+VERSION = "1.79"
 TASKBAR_H = 30
 
 # ---------------------------------------------------------------- real XP assets
@@ -4519,6 +4519,34 @@ def qtweb_install():
     return False, msg
 
 
+DL_EXTS = (".exe", ".msi", ".msix", ".zip", ".rar", ".7z", ".apk", ".dmg", ".pkg", ".iso")
+
+
+def ie_is_download(url):
+    try:
+        pu = urllib.parse.urlparse(url or "")
+        return os.path.splitext(urllib.parse.unquote(pu.path))[1].lower() in DL_EXTS
+    except Exception:
+        return False
+
+
+def ie_dl_name(url, cd=""):
+    name = ""
+    if cd:
+        m = re.search(r"filename\*=(?:UTF-8'')?([^;]+)", cd, re.I)
+        if not m:
+            m = re.search(r"filename=([^;]+)", cd, re.I)
+        if m:
+            name = urllib.parse.unquote(m.group(1).strip().strip('"'))
+    if not name:
+        try:
+            name = os.path.basename(urllib.parse.unquote(urllib.parse.urlparse(url).path))
+        except Exception:
+            name = ""
+    name = re.sub(r'[\\/:*?"<>|]+', "_", name).strip() or "download.bin"
+    return name
+
+
 def run_wxie(url, embed=0, cmd_file="", state_file=""):
     if not sys.platform.startswith("win") or not embed:
         return 2
@@ -4552,6 +4580,45 @@ def run_wxie(url, embed=0, cmd_file="", state_file=""):
         sz = wx.BoxSizer(wx.VERTICAL)
         sz.Add(wv, 1, wx.EXPAND)
         panel.SetSizer(sz)
+    except Exception:
+        pass
+    dl_file = (state_file + ".dl") if state_file else ""
+
+    def put_dl(du):
+        if not dl_file or not du.startswith(("http://", "https://")):
+            return
+        try:
+            tmp = dl_file + ".tmp"
+            with open(tmp, "w", encoding="utf-8") as fh:
+                fh.write(du)
+            os.replace(tmp, dl_file)
+        except Exception:
+            pass
+
+    def on_wxmsg(evt):
+        try:
+            s = evt.GetString() or ""
+            if s.startswith("DL:"):
+                put_dl(s[3:].strip())
+        except Exception:
+            pass
+
+    def on_newwin(evt):
+        try:
+            nu = evt.GetURL() or ""
+            if nu.startswith(("http://", "https://")):
+                if ie_is_download(nu):
+                    put_dl(nu)
+                else:
+                    wv.LoadURL(nu)
+        except Exception:
+            pass
+
+    try:
+        wv.AddScriptMessageHandler("wxdl")
+        wv.Bind(wx.html2.EVT_WEBVIEW_SCRIPT_MESSAGE_RECEIVED, on_wxmsg)
+        wv.Bind(wx.html2.EVT_WEBVIEW_NEWWINDOW, on_newwin)
+        wv.AddUserScript("(function(){document.addEventListener('click',function(e){var a=e.target&&e.target.closest?e.target.closest('a[href]'):null;if(!a)return;var h=a.getAttribute('href')||'';if(a.hasAttribute('download')||/\\.(exe|msi|msix|zip|rar|7z|apk|dmg|pkg|iso)(\\?|#|$)/i.test(h)){e.preventDefault();e.stopPropagation();try{window.wxdl.postMessage('DL:'+a.href)}catch(x){}}},true);})();", 0)
     except Exception:
         pass
     frame.Show()
@@ -5466,7 +5533,7 @@ def build_ie(win, opts):
         for k in ("cmd_file", "state_file"):
             fp = e.get(k)
             if fp:
-                for x in (fp, fp + ".tmp"):
+                for x in (fp, fp + ".tmp", fp + ".dl", fp + ".dl.tmp"):
                     try:
                         os.remove(x)
                     except Exception:
@@ -5508,6 +5575,19 @@ def build_ie(win, opts):
         e = st["emb"]
         if e.get("holder") is None:
             return
+        try:
+            df = (e.get("state_file") or "") + ".dl"
+            if e.get("state_file") and os.path.isfile(df):
+                with open(df, "r", encoding="utf-8") as fh:
+                    du = fh.read().strip()
+                try:
+                    os.remove(df)
+                except Exception:
+                    pass
+                if du.startswith(("http://", "https://")):
+                    start_download(du)
+        except Exception:
+            pass
         if e.get("proc") is not None and e["proc"].poll() is not None:
             old = st["page"] if st["page"].get("kind") == "qtembed" else {}
             stop_embed()
@@ -5546,8 +5626,133 @@ def build_ie(win, opts):
         except Exception:
             pass
 
+    def start_download(url, name=""):
+        dldir = os.path.join(os.path.expanduser("~"), "Downloads")
+        try:
+            os.makedirs(dldir, exist_ok=True)
+        except Exception:
+            dldir = os.path.join(winxp_app_dir(), "Downloads")
+            try:
+                os.makedirs(dldir, exist_ok=True)
+            except Exception:
+                pass
+        state = dict(pct=0, msg="正在连接下载源...", err=None, done=False, path="", name=name, total=0)
+        dwin = None
+        parent = None
+        try:
+            dwin = app.mgr.create("dl_%d" % int(time.time() * 1000), "文件下载", 420, 156, icon="ie", resizable=False)
+            parent = dwin.content
+        except Exception:
+            dwin = None
+            parent = None
+        if parent is not None:
+            try:
+                fr = tk.Frame(parent, bg="#ECE9D8")
+                fr.pack(fill="both", expand=True)
+                tk.Label(fr, text="正在下载文件", bg="#ECE9D8", fg="#003399", font=F(10, True), anchor="w").place(x=16, y=12)
+                name_lbl = tk.Label(fr, text=(name or os.path.basename(urllib.parse.urlparse(url).path) or "文件")[:48], bg="#ECE9D8", fg="#222222", font=F(8), anchor="w")
+                name_lbl.place(x=16, y=42)
+                msg_lbl = tk.Label(fr, text=state["msg"], bg="#ECE9D8", fg="#222222", font=F(8), anchor="w")
+                msg_lbl.place(x=16, y=68)
+                bar = tk.Canvas(fr, width=380, height=18, bg="#FFFFFF", highlightthickness=1, highlightbackground="#7F9DB9", bd=0)
+                bar.place(x=16, y=94)
+                pct_lbl = tk.Label(fr, text="0%", bg="#ECE9D8", fg="#222222", font=F(8))
+                pct_lbl.place(x=16, y=118)
+            except Exception:
+                pass
+
+        def work():
+            part = ""
+            try:
+                req = urllib.request.Request(url, headers={"User-Agent": IE_UA, "Accept": "*/*"})
+                with urllib.request.urlopen(req, timeout=25) as r:
+                    total = int(r.headers.get("Content-Length") or 0)
+                    nm = name or ie_dl_name(r.geturl() or url, r.headers.get("Content-Disposition") or "")
+                    dst = os.path.join(dldir, nm)
+                    base_n, ext = os.path.splitext(nm)
+                    i = 1
+                    while os.path.exists(dst):
+                        dst = os.path.join(dldir, "%s (%d)%s" % (base_n, i, ext))
+                        i += 1
+                    part = dst + ".part"
+                    state["name"] = nm
+                    state["total"] = total
+                    got = 0
+                    with open(part, "wb") as fh:
+                        while True:
+                            chunk = r.read(262144)
+                            if not chunk:
+                                break
+                            fh.write(chunk)
+                            got += len(chunk)
+                            if total:
+                                state["pct"] = int(got * 100 / total)
+                                state["msg"] = "%.2f / %.2f MB" % (got / 1048576.0, total / 1048576.0)
+                            else:
+                                state["msg"] = "已下载 %.2f MB" % (got / 1048576.0)
+                os.replace(part, dst)
+                state["path"] = dst
+                state["pct"] = 100
+                state["done"] = True
+            except Exception as exc:
+                if part:
+                    try:
+                        os.remove(part)
+                    except Exception:
+                        pass
+                state["err"] = str(exc) or exc.__class__.__name__
+                state["done"] = True
+
+        threading.Thread(target=work, daemon=True).start()
+
+        def poll():
+            try:
+                if parent is not None and dwin is not None and getattr(dwin, "alive", False):
+                    name_lbl.configure(text=(state.get("name") or "文件")[:48])
+                    msg_lbl.configure(text=state.get("msg") or "")
+                    pc = max(0, min(100, int(state.get("pct") or 0)))
+                    pct_lbl.configure(text="%d%%" % pc)
+                    bar.delete("all")
+                    wpx = int(380 * pc / 100.0)
+                    x = 2
+                    while x < wpx:
+                        bar.create_rectangle(x, 2, min(wpx, x + 7), 16, fill="#2F7BE0", outline="")
+                        x += 9
+            except Exception:
+                pass
+            if not state.get("done"):
+                if dwin is not None and getattr(dwin, "alive", False):
+                    try:
+                        dwin.after(150, poll)
+                    except Exception:
+                        pass
+                return
+            try:
+                if dwin is not None and dwin.alive:
+                    dwin.close()
+            except Exception:
+                pass
+            if state.get("err"):
+                app.msgbox("文件下载", "下载失败：\n" + str(state["err"])[:300], "error")
+                return
+            pth = state.get("path") or ""
+
+            def run_it(res, pth=pth):
+                if res:
+                    try:
+                        os.startfile(pth)
+                    except Exception as exc:
+                        app.msgbox("文件下载", "无法运行该文件：\n" + str(exc)[:200], "error")
+            app.msgbox("文件下载", "下载完成：\n%s\n\n保存位置：\n%s\n\n是否立即运行该文件？" % (state.get("name") or "", pth), "info",
+                       buttons=[("立即运行", True, True), ("关闭", False, False)], on_result=run_it)
+
+        poll()
+
     # ---- network loading (background thread -> polled on the Tk thread)
     def open_url(url, push=True, force_reader=False):
+        if not force_reader and url.startswith(("http://", "https://")) and ie_is_download(url):
+            start_download(url)
+            return
         if not force_reader and url.startswith(("http://", "https://")):
             if embed_alive():
                 embed_cmd("url:" + url)

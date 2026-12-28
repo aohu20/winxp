@@ -1,17 +1,22 @@
 {
-  "version": "1.78",
+  "version": "1.79",
   "date": "2026-12-28",
-  "notes": "真 IE 内核升级为 Edge WebView2（wxPython），完整支持 HTML5 视频（H.264/AAC），修复打开抖音等视频网站提示“不支持 HTML5”的问题；仍内嵌在 IE 窗口页面区，支持后退/前进/刷新/停止、地址栏与标题同步、随窗口拉伸；未装 wxPython 时自动回退 QtWebEngine/内置阅读器。",
-  "size": 90985,
-  "sha256": "3ed48ec49b3064ee7dd274d1908623aaa759f7a36ff9a466a95068bf87c27160",
-  "asset": "updates/WinXP-1.78-patch.zip",
+  "notes": "新增真 IE 内核文件下载：在 IE 里点击微信等第三方软件安装包链接（.exe/.msi/.msix/.zip/.rar/.7z/.apk/.dmg/.pkg/.iso 或 download 链接）会在 WinXP 内弹出“文件下载”进度窗，下载到系统“下载”文件夹，完成后可直接点“立即运行”调起安装；地址栏输入安装包网址同样触发，内嵌 Edge 内核的点击与 target=_blank 下载链接都会被接管。",
+  "size": 93447,
+  "sha256": "6cd036c43ffec7138f2a50900fbbd9c3417c408f5d260c6b5edc827cd2078622",
+  "asset": "updates/WinXP-1.79-patch.zip",
   "urls": [
-    "https://raw.githubusercontent.com/aohu20/winxp/main/updates/WinXP-1.78-patch.zip",
-    "https://cdn.jsdelivr.net/gh/aohu20/winxp@main/updates/WinXP-1.78-patch.zip"
+    "https://raw.githubusercontent.com/aohu20/winxp/main/updates/WinXP-1.79-patch.zip",
+    "https://cdn.jsdelivr.net/gh/aohu20/winxp@main/updates/WinXP-1.79-patch.zip"
   ],
-  "full_asset": "WinXP-1.78.zip",
-  "full_size": 172482765,
+  "full_asset": "WinXP-1.79.zip",
+  "full_size": 172485813,
   "history": [
+    {
+      "version": "1.78",
+      "date": "2026-12-28",
+      "notes": "真 IE 内核升级为 Edge WebView2（wxPython），完整支持 HTML5 视频（H.264/AAC），修复打开抖音等视频网站提示“不支持 HTML5”的问题；仍内嵌在 IE 窗口页面区，支持后退/前进/刷新/停止、地址栏与标题同步、随窗口拉伸；未装 wxPython 时自动回退 QtWebEngine/内置阅读器。"
+    },
     {
       "version": "1.77",
       "date": "2026-12-28",
