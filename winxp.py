@@ -20,7 +20,7 @@ import urllib.request
 from html.parser import HTMLParser
 from tkinter import font as tkfont
 
-VERSION = "1.74"
+VERSION = "1.75"
 TASKBAR_H = 30
 
 # ---------------------------------------------------------------- real XP assets
@@ -6195,16 +6195,25 @@ def winxp_check_update():
 
 def winxp_update_urls(meta):
     urls = []
-    for u in (meta.get("urls") or []):
+
+    def add(u):
         if isinstance(u, str) and u.startswith("http") and u not in urls:
             urls.append(u)
-    asset = str(meta.get("asset") or "").strip()
+
+    for u in (meta.get("urls") or []):
+        add(u)
+    asset = str(meta.get("asset") or "").strip().lstrip("/")
     if asset:
-        gh = "https://github.com/%s/releases/latest/download/" % WINXP_REPO
-        for u in ("https://ghfast.top/" + gh + asset, gh + asset,
-                  "https://cdn.jsdelivr.net/gh/%s@main/%s" % (WINXP_REPO, asset)):
-            if u not in urls:
-                urls.append(u)
+        if "/" in asset:
+            enc = urllib.parse.quote(asset)
+            add("https://raw.githubusercontent.com/%s/main/%s" % (WINXP_REPO, enc))
+            add("https://cdn.jsdelivr.net/gh/%s@main/%s" % (WINXP_REPO, enc))
+            add("https://ghfast.top/https://raw.githubusercontent.com/%s/main/%s" % (WINXP_REPO, enc))
+        else:
+            gh = "https://github.com/%s/releases/latest/download/" % WINXP_REPO
+            add("https://ghfast.top/" + gh + asset)
+            add(gh + asset)
+            add("https://cdn.jsdelivr.net/gh/%s@main/%s" % (WINXP_REPO, asset))
     return urls
 
 
@@ -6513,37 +6522,76 @@ class XPApp:
 
         def work():
             import hashlib
+            import queue
             import shutil
             import tempfile
             import zipfile
             tmpd = tempfile.mkdtemp(prefix="winxp_upd_")
             urls = winxp_update_urls(meta)
-            zpath = None
-            err = "\u6ca1\u6709\u53ef\u7528\u7684\u4e0b\u8f7d\u5730\u5740"
-            for u in urls:
+            q = queue.Queue()
+            prog = {}
+
+            def attempt(idx, u):
                 try:
-                    req = urllib.request.Request(u, headers={"User-Agent": IE_UA})
-                    with urllib.request.urlopen(req, timeout=30) as r:
+                    req = urllib.request.Request(u, headers={"User-Agent": IE_UA, "Accept": "*/*"})
+                    with urllib.request.urlopen(req, timeout=15) as r:
                         total = int(r.headers.get("Content-Length") or 0)
                         got = 0
-                        zpath = os.path.join(tmpd, "update.zip")
-                        with open(zpath, "wb") as fh:
+                        zp = os.path.join(tmpd, "update_%d.zip" % idx)
+                        with open(zp, "wb") as fh:
                             while True:
                                 chunk = r.read(262144)
                                 if not chunk:
                                     break
                                 fh.write(chunk)
                                 got += len(chunk)
+                                prog[idx] = got
                                 state["pct"] = int(got * 90 / total) if total else 0
-                                state["msg"] = "\u6b63\u5728\u4e0b\u8f7d %s  %.1f / %.1f MB" % (
+                                state["msg"] = "\u6b63\u5728\u4e0b\u8f7d %s  %.2f / %.2f MB" % (
                                     os.path.basename(u.split("?")[0])[:30], got / 1048576.0, (total or got) / 1048576.0)
                     if got < 1024:
                         raise RuntimeError("\u4e0b\u8f7d\u5185\u5bb9\u4e3a\u7a7a")
+                    q.put((idx, zp, None))
+                except Exception as exc:
+                    q.put((idx, None, str(exc) or exc.__class__.__name__))
+
+            zpath = None
+            err = "\u6ca1\u6709\u53ef\u7528\u7684\u4e0b\u8f7d\u5730\u5740"
+            total_n = len(urls)
+            for idx, u in enumerate(urls):
+                host = urllib.parse.urlparse(u).netloc or u[:40]
+                state["msg"] = "\u6b63\u5728\u8fde\u63a5\u4e0b\u8f7d\u6e90 %d/%d\uff1a%s ..." % (idx + 1, total_n, host)
+                state["pct"] = 0
+                t = threading.Thread(target=attempt, args=(idx, u), daemon=True)
+                t.start()
+                deadline = time.time() + 25
+                last_p = 0
+                res = None
+                while time.time() < deadline:
+                    if prog.get(idx, 0) > last_p:
+                        last_p = prog.get(idx, 0)
+                        deadline = time.time() + 25
+                    try:
+                        r2 = q.get(timeout=0.3)
+                    except queue.Empty:
+                        if not t.is_alive():
+                            break
+                        continue
+                    if r2[0] != idx:
+                        continue
+                    res = r2
+                    break
+                if res is None:
+                    err = "\u8fde\u63a5 %s \u8d85\u65f6" % host
+                    state["msg"] = "\u6e90 %s \u8d85\u65f6\uff0c\u5207\u6362\u4e0b\u4e00\u4e2a..." % host
+                    continue
+                _, zp, e2 = res
+                if zp:
+                    zpath = zp
                     err = None
                     break
-                except Exception as exc:
-                    err = str(exc) or exc.__class__.__name__
-                    zpath = None
+                err = e2
+                state["msg"] = "\u6e90 %s \u5931\u8d25\uff0c\u5207\u6362\u4e0b\u4e00\u4e2a..." % host
             if zpath is None:
                 state["err"] = err
                 state["done"] = True
