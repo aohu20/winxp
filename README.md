@@ -33,7 +33,7 @@ python winxp.py --save D:\xp_save.json  # 可选：指定存档文件位置（�
 | 画图 | 铅笔/刷子/橡皮/直线/矩形/椭圆、28 色板（左键前景/右键背景）、5 档线宽、撤销、清空、另存为 PNG、坐标状态栏 |
 | 命令提示符 | 虚拟文件系统，`dir/cd/cls/echo/ver/date/time/whoami/hostname/ipconfig/ping/type/tree/tasklist/systeminfo/title/start/help/exit`、上下键历史 |
 | 资源管理器 | 我的电脑 / 我的文档 / 我的图片 / 我的音乐 / 回收站、虚拟磁盘与真实目录浏览、地址栏、后退/前进/向上、左侧任务面板 |
-| Internet Explorer | 工具栏、地址栏、前进后退、刷新(F5)、收藏夹、滚动条；地址栏输入网址可打开**真实网页**（urllib 抓取 + 轻量 HTML 排版：标题/段落/列表/表格/粗斜体/链接/图片），输入关键词回车用必应搜索；保留本地欢迎页、必应搜索页、本地文件(file://)、无法显示网页(错误页)；不执行 JavaScript，遇到全靠脚本生成的站点（抖音、B站、微博等）显示“此网页需要 JavaScript”提示页；装了随包附带的真 IE 内核（PyQt6 + QtWebEngine/Chromium）后，http(s) 网址在 Windows 下用真内核**内嵌**在当前 IE 窗口页面区显示（其他系统回退为独立窗口），可显示抖音等脚本网页并播放视频；IE 工具栏的后退/前进/刷新/停止/主页、地址栏、窗口标题与地址栏文字都与内嵌内核双向同步 |
+| Internet Explorer | 工具栏、地址栏、前进后退、刷新(F5)、收藏夹、滚动条；地址栏输入网址可打开**真实网页**（urllib 抓取 + 轻量 HTML 排版：标题/段落/列表/表格/粗斜体/链接/图片），输入关键词回车用必应搜索；保留本地欢迎页、必应搜索页、本地文件(file://)、无法显示网页(错误页)；不执行 JavaScript，遇到全靠脚本生成的站点（抖音、B站、微博等）显示“此网页需要 JavaScript”提示页；装了真 IE 内核（优先 Edge WebView2/wxPython，完整支持 HTML5、H.264/AAC 视频；未装时回退 PyQt6 + QtWebEngine/Chromium）后，http(s) 网址在 Windows 下用真内核**内嵌**在当前 IE 窗口页面区显示（其他系统回退为独立窗口），可显示抖音等脚本网页并播放视频；IE 工具栏的后退/前进/刷新/停止/主页、地址栏、窗口标题与地址栏文字都与内嵌内核双向同步 |
 | Windows Media Player | 可视化柱状频谱、播放列表、上一曲/播放暂停/停止/下一曲、进度条与时间 |
 | 系统属性 | 常规、计算机名 两个页签 |
 | 显示 属性 | 11 张官方壁纸列表（带滚动条）与真实缩略图实时预览、应用即换壁纸 |
@@ -53,6 +53,8 @@ python winxp.py --save D:\xp_save.json  # 可选：指定存档文件位置（�
 开始菜单 → 运行：输入 `notepad`、`calc`、`winmine`、`mspaint`、`cmd`、`explorer`、`iexplore`、`wmplayer`、`sol`、`control`、`sysdm.cpl`、`desk.cpl`、`http://www.msn.com/` 等；也可输入本地文件路径用记事本打开。
 
 ## 真 IE 内核（可选，随包附带）
+
+- **1.78 起优先使用 Edge WebView2 内核（wxPython + 系统自带的 Microsoft Edge WebView2 运行库）**：完整支持 HTML5 视频（H.264 / AAC / MSE），抖音、B 站等视频网站可正常播放。程序会自动寻找本机装有 wxPython 的 Python（例如 D:\py312），以 `--wxie URL --embed <父窗口句柄>` 启动子进程，把 wxPython Edge WebView 窗口通过 `SetParent` 内嵌进 IE 窗口页面区；工具栏/地址栏/标题双向同步、随窗口缩放、关闭 IE 时自动清理子进程，机制与下面的 Qt 内嵌一致。没装 wxPython 时自动回退到 PyQt6 + QtWebEngine（Chromium，开源版不含 H.264/AAC，部分视频网站会提示不支持 HTML5 视频）；两者都没有时回退内置静态阅读器。安装真 IE 内核时会顺带尝试安装 wxPython（在线）。
 
 `wheels/` 里放着 Windows 64 位版 PyQt6 + QtWebEngine（Chromium 内核）的完整离线安装包（约 152 MB，支持 Python 3.8–3.13）：PyQt6 6.7.1、PyQt6-Qt6 6.7.3、PyQt6-WebEngine 6.7.0、PyQt6-WebEngine-Qt6 6.7.3、PyQt6-WebEngineSubwheel-Qt6 6.7.3（WebEngine 核心二进制，不能少）以及 PyQt6-sip 13.8–13.13。
 

@@ -1,17 +1,22 @@
 {
-  "version": "1.77",
+  "version": "1.78",
   "date": "2026-12-28",
-  "notes": "真 IE 内核在 Windows 下改为内嵌在当前 IE 窗口的页面区显示（不再新开独立窗口）：子进程通过 SetParent 嵌入页面区并跟随窗口拉伸/最大化自动调整大小，工具栏后退/前进/刷新/停止、地址栏跳转、标题与地址栏双向同步；修复 ALT 键模拟导致 Tk 卡住的问题；非 Windows 或内嵌失败自动回退为独立窗口。",
-  "size": 89385,
-  "sha256": "d3e88f6d8f4b7eee0afb085687cfb1353684e8e3727a45c58093d6081031628e",
-  "asset": "updates/WinXP-1.77-patch.zip",
+  "notes": "真 IE 内核升级为 Edge WebView2（wxPython），完整支持 HTML5 视频（H.264/AAC），修复打开抖音等视频网站提示“不支持 HTML5”的问题；仍内嵌在 IE 窗口页面区，支持后退/前进/刷新/停止、地址栏与标题同步、随窗口拉伸；未装 wxPython 时自动回退 QtWebEngine/内置阅读器。",
+  "size": 90985,
+  "sha256": "3ed48ec49b3064ee7dd274d1908623aaa759f7a36ff9a466a95068bf87c27160",
+  "asset": "updates/WinXP-1.78-patch.zip",
   "urls": [
-    "https://raw.githubusercontent.com/aohu20/winxp/main/updates/WinXP-1.77-patch.zip",
-    "https://cdn.jsdelivr.net/gh/aohu20/winxp@main/updates/WinXP-1.77-patch.zip"
+    "https://raw.githubusercontent.com/aohu20/winxp/main/updates/WinXP-1.78-patch.zip",
+    "https://cdn.jsdelivr.net/gh/aohu20/winxp@main/updates/WinXP-1.78-patch.zip"
   ],
-  "full_asset": "WinXP-1.77.zip",
-  "full_size": 172480798,
+  "full_asset": "WinXP-1.78.zip",
+  "full_size": 172482765,
   "history": [
+    {
+      "version": "1.77",
+      "date": "2026-12-28",
+      "notes": "真 IE 内核在 Windows 下改为内嵌在当前 IE 窗口的页面区显示（不再新开独立窗口）：子进程通过 SetParent 嵌入页面区并跟随窗口拉伸/最大化自动调整大小，工具栏后退/前进/刷新/停止、地址栏跳转、标题与地址栏双向同步；修复 ALT 键模拟导致 Tk 卡住的问题；非 Windows 或内嵌失败自动回退为独立窗口。"
+    },
     {
       "version": "1.76",
       "date": "2026-12-28",

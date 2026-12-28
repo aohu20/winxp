@@ -20,7 +20,7 @@ import urllib.request
 from html.parser import HTMLParser
 from tkinter import font as tkfont
 
-VERSION = "1.77"
+VERSION = "1.78"
 TASKBAR_H = 30
 
 # ---------------------------------------------------------------- real XP assets
@@ -4383,6 +4383,64 @@ def qtweb_available():
     return bool(qtweb_python())
 
 
+_WX_PY = [False]
+
+
+def _py_has_wx(exe):
+    try:
+        code = "import sys\ntry:\n import wx, wx.html2 as h\n sys.stdout.write('1' if hasattr(h,'WebViewBackendEdge') else '0')\nexcept Exception:\n sys.stdout.write('0')"
+        kw = {}
+        if sys.platform.startswith("win"):
+            kw["creationflags"] = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+        r = subprocess.run([exe, "-c", code], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=25, **kw)
+        return (r.stdout or b"").strip() == b"1"
+    except Exception:
+        return False
+
+
+def wxie_python():
+    if not sys.platform.startswith("win"):
+        return ""
+    if _WX_PY[0] is not False:
+        return _WX_PY[0]
+    _WX_PY[0] = ""
+    try:
+        import importlib.util
+        if importlib.util.find_spec("wx") and importlib.util.find_spec("wx.html2") and _py_has_wx(sys.executable):
+            _WX_PY[0] = sys.executable
+            return _WX_PY[0]
+    except Exception:
+        pass
+    me = os.path.normcase(os.path.abspath(sys.executable))
+    cands = [e for e in _candidate_pythons() if os.path.normcase(os.path.abspath(e)) != me]
+    cands.sort(key=lambda x: 0 if "py312" in x.lower() else 1)
+    for exe in cands:
+        if _py_has_wx(exe):
+            _WX_PY[0] = exe
+            break
+    return _WX_PY[0]
+
+
+def wxie_available():
+    return bool(wxie_python())
+
+
+def ie_kernel_available():
+    return bool(wxie_available() or qtweb_available())
+
+
+def _spawn_ie(args_tail):
+    wx = wxie_python()
+    if not wx:
+        return _spawn_qtweb(args_tail)
+    env = dict(os.environ)
+    flags = 0
+    if sys.platform.startswith("win"):
+        flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+    return subprocess.Popen([wx, os.path.abspath(__file__)] + args_tail, env=env,
+                            creationflags=flags, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
 def _spawn_qtweb(args_tail):
     py = qtweb_python() or sys.executable
     env = dict(os.environ)
@@ -4406,6 +4464,9 @@ def launch_qtweb_embed(url, hwnd, cmd_file, state_file):
     if not sys.platform.startswith("win"):
         return None
     try:
+        if wxie_python():
+            return _spawn_ie(["--wxie", url, "--embed", str(int(hwnd)),
+                              "--embed-cmd", cmd_file, "--embed-state", state_file])
         return _spawn_qtweb(["--qtweb", url, "--embed", str(int(hwnd)),
                              "--embed-cmd", cmd_file, "--embed-state", state_file])
     except Exception:
@@ -4439,11 +4500,151 @@ def qtweb_install():
             r = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=1200)
             out = (r.stdout or b"").decode("utf-8", "replace").strip()
             if r.returncode == 0:
+                try:
+                    wcmd = [sys.executable, "-m", "pip", "install", "--disable-pip-version-check", "--no-input", "wxPython"]
+                    for extra in ([], ["-i", "https://pypi.tuna.tsinghua.edu.cn/simple"], ["-i", "https://mirrors.aliyun.com/pypi/simple/"]):
+                        try:
+                            rw = subprocess.run(wcmd + extra, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=900)
+                            if rw.returncode == 0:
+                                break
+                        except Exception:
+                            pass
+                    _WX_PY[0] = False
+                except Exception:
+                    pass
                 return True, ""
             msg = out.splitlines()[-1] if out else ("pip exit %s" % r.returncode)
         except Exception as exc:
             msg = str(exc) or exc.__class__.__name__
     return False, msg
+
+
+def run_wxie(url, embed=0, cmd_file="", state_file=""):
+    if not sys.platform.startswith("win") or not embed:
+        return 2
+    try:
+        import ctypes
+        import wx
+        import wx.html2
+        backend = getattr(wx.html2, "WebViewBackendEdge", 1)
+    except Exception:
+        return 2
+    try:
+        u = win32_u32()
+        u.GetWindowLongW.argtypes = [ctypes.c_void_p, ctypes.c_int]
+        u.GetWindowLongW.restype = ctypes.c_long
+        u.SetWindowLongW.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_long]
+        u.SetWindowLongW.restype = ctypes.c_long
+    except Exception:
+        return 2
+    app = wx.App(False)
+    app.SetAppName("Internet Explorer")
+    frame = wx.Frame(None, title="Internet Explorer", style=wx.BORDER_NONE, size=(900, 640))
+    panel = wx.Panel(frame)
+    try:
+        wv = wx.html2.WebView.New(panel, backend=backend)
+    except Exception:
+        try:
+            wv = wx.html2.WebView.New(panel)
+        except Exception:
+            return 2
+    try:
+        sz = wx.BoxSizer(wx.VERTICAL)
+        sz.Add(wv, 1, wx.EXPAND)
+        panel.SetSizer(sz)
+    except Exception:
+        pass
+    frame.Show()
+    try:
+        hwnd = int(frame.GetHandle())
+        GWL_STYLE = -16
+        stv = u.GetWindowLongW(hwnd, GWL_STYLE)
+        stv &= ~0x00C00000
+        stv &= ~0x00CF0000
+        stv &= ~0x00040000
+        stv &= ~0x00010000
+        stv &= ~0x00000080
+        stv |= 0x40000000 | 0x10000000 | 0x02000000 | 0x04000000
+        u.SetWindowLongW(hwnd, GWL_STYLE, stv)
+        u.SetParent(hwnd, int(embed))
+        rc = (ctypes.c_long * 4)()
+        u.GetClientRect(int(embed), ctypes.byref(rc))
+        u.SetWindowPos(hwnd, 0, 0, 0, max(50, rc[2]), max(50, rc[3]), 0x0004 | 0x0020 | 0x0040)
+    except Exception:
+        pass
+    box = dict(w=0, h=0, cmd="", dead=False)
+
+    def write_state():
+        if not state_file:
+            return
+        try:
+            txt = "url\t%s\ntitle\t%s\n" % (wv.GetCurrentURL() or "",
+                                               (wv.GetCurrentTitle() or url).replace("\n", " ").replace("\t", " "))
+            tmp = state_file + ".tmp"
+            with open(tmp, "w", encoding="utf-8") as fh:
+                fh.write(txt)
+            os.replace(tmp, state_file)
+        except Exception:
+            pass
+
+    def tick(evt):
+        if box["dead"]:
+            return
+        try:
+            if not u.IsWindow(int(embed)):
+                box["dead"] = True
+                try:
+                    frame.Destroy()
+                except Exception:
+                    pass
+                app.ExitMainLoop()
+                return
+            rc = (ctypes.c_long * 4)()
+            u.GetClientRect(int(embed), ctypes.byref(rc))
+            w, h = max(50, rc[2]), max(50, rc[3])
+            if (w, h) != (box["w"], box["h"]):
+                box["w"], box["h"] = w, h
+                u.SetWindowPos(hwnd, 0, 0, 0, w, h, 0x0004 | 0x0020 | 0x0040)
+        except Exception:
+            pass
+        if cmd_file:
+            try:
+                cmd = ""
+                if os.path.isfile(cmd_file):
+                    with open(cmd_file, "r", encoding="utf-8") as fh:
+                        raw = fh.read().strip()
+                    if raw:
+                        cmd = raw.split("|", 1)[1] if "|" in raw else raw
+                if not cmd:
+                    box["cmd"] = ""
+                elif cmd != box["cmd"]:
+                    box["cmd"] = cmd
+                    low = cmd.lower()
+                    if low.startswith("url:"):
+                        wv.LoadURL(ie_norm_url(cmd[4:].strip()))
+                    elif low == "back":
+                        if wv.CanGoBack():
+                            wv.GoBack()
+                    elif low == "forward":
+                        if wv.CanGoForward():
+                            wv.GoForward()
+                    elif low == "refresh":
+                        wv.Reload()
+                    elif low == "stop":
+                        wv.Stop()
+                    with open(cmd_file, "w", encoding="utf-8") as fh:
+                        fh.write("")
+            except Exception:
+                pass
+        write_state()
+
+    wv.LoadURL(url)
+    tm = wx.Timer(frame)
+    frame.Bind(wx.EVT_TIMER, tick, tm)
+    tm.Start(120)
+    write_state()
+    app.MainLoop()
+    return 0
 
 
 def run_qtweb(url, embed=0, cmd_file="", state_file=""):
@@ -5277,7 +5478,7 @@ def build_ie(win, opts):
 
     def start_embed(url, push=True):
         stop_embed()
-        if not sys.platform.startswith("win") or not qtweb_available():
+        if not sys.platform.startswith("win") or not ie_kernel_available():
             return False
         holder = None
         try:
@@ -5352,7 +5553,7 @@ def build_ie(win, opts):
                 embed_cmd("url:" + url)
                 stat_lbl.configure(text="正在用真 IE 内核打开网页...")
                 return
-            if qtweb_available():
+            if ie_kernel_available():
                 if start_embed(url, push):
                     return
                 if launch_qtweb(url):
@@ -5458,7 +5659,7 @@ def build_ie(win, opts):
 
             def done():
                 st["installing"] = False
-                if ok and qtweb_available():
+                if ok and ie_kernel_available():
                     app.msgbox("真 IE 内核", "真 IE 内核安装完成！\n\n现在在地址栏输入网址（如 www.douyin.com）\n会用 Chromium 内核窗口打开，可显示视频与脚本网页。", "info")
                     draw_page()
                 else:
@@ -5474,7 +5675,7 @@ def build_ie(win, opts):
         if not u.startswith(("http://", "https://")):
             stat_lbl.configure(text="当前页面没有可以用真内核打开的网址")
             return
-        if not qtweb_available():
+        if not ie_kernel_available():
             start_qt_install()
             return
         if embed_alive():
@@ -5550,7 +5751,7 @@ def build_ie(win, opts):
                           "\u00b7 \u8f93\u5165\u7f51\u5740\u53ef\u4ee5\u6253\u5f00\u771f\u5b9e\u7f51\u9875\uff08\u7eaf\u6587\u672c\u3001\u94fe\u63a5\u3001\u56fe\u7247\uff09",
                           "\u00b7 \u8f93\u5165\u5173\u952e\u8bcd\u56de\u8f66\u4f1a\u7528\u5fc5\u5e94\u641c\u7d22\u771f\u5b9e\u7ed3\u679c",
                           "\u00b7 \u5185\u7f6e\u9605\u8bfb\u5668\u4e0d\u6267\u884c JavaScript\uff0c\u4e0d\u652f\u6301\u89c6\u9891\u4e0e\u590d\u6742 CSS \u6392\u7248"]
-            if qtweb_available():
+            if ie_kernel_available():
                 home_lines.append("\u00b7 \u5df2\u88c5\u771f IE \u5185\u6838\uff08Chromium\uff09\uff1a\u8f93\u5165\u7f51\u5740\u4f1a\u7528\u771f\u5185\u6838\u7a97\u53e3\u6253\u5f00\uff0c\u53ef\u663e\u793a\u6296\u97f3\u3001\u89c6\u9891\u7b49\u811a\u672c\u7f51\u9875")
             else:
                 home_lines.append("\u00b7 \u672a\u88c5\u771f IE \u5185\u6838\uff1a\u83dc\u5355 \u5de5\u5177 \u2192 \u5b89\u88c5\u771f IE \u5185\u6838 \u540e\u53ef\u6253\u5f00\u6296\u97f3\u7b49\u811a\u672c\u7f51\u9875")
@@ -5640,7 +5841,7 @@ def build_ie(win, opts):
             c.create_text(28, 92, text="Internet Explorer\uff08Python \u590d\u523b\u7248\uff09\u4e0d\u6267\u884c JavaScript\uff0c\u65e0\u6cd5\u663e\u793a\u8fd9\u4e2a\u7f51\u9875\u3002", anchor="w", fill="#222222", font=F(10))
             c.create_text(28, 122, text="\u7ad9\u70b9 %s \u7684\u9875\u9762\u7531\u811a\u672c\u52a8\u6001\u751f\u6210\uff08\u5982\u6296\u97f3\u3001B \u7ad9\u3001\u5fae\u535a\u7b49\uff09\uff0c\u9700\u8981\u5b8c\u6574\u6d4f\u89c8\u5668\u624d\u80fd\u663e\u793a\u4e0e\u64ad\u653e\u89c6\u9891\u3002" % (pg.get("host") or ""), anchor="w", fill="#222222", font=F(10))
             c.create_text(28, 154, text="\u53ef\u9009\uff1a\u7528\u771f IE \u5185\u6838\uff08Chromium\uff0c\u53ef\u6267\u884c JavaScript \u4e0e\u64ad\u653e\u89c6\u9891\uff09\u6216\u7535\u8111\u81ea\u5e26\u7684\u6d4f\u89c8\u5668\u6253\u5f00\uff1a", anchor="w", fill="#222222", font=F(10))
-            btn = XPButton(c, "用真 IE 内核打开" if qtweb_available() else "安装真 IE 内核(离线)", command=(lambda u=pg.get("url", ""): open_with_qt(u)), width=150, height=26)
+            btn = XPButton(c, "用真 IE 内核打开" if ie_kernel_available() else "安装真 IE 内核(离线)", command=(lambda u=pg.get("url", ""): open_with_qt(u)), width=150, height=26)
             c.create_window(28, 180, window=btn, anchor="nw")
             st["widgets"].append(btn)
             btn2 = XPButton(c, "用系统浏览器打开", command=lambda u=pg.get("url", ""): open_external(u), width=132, height=26)
@@ -6752,7 +6953,7 @@ class XPApp:
         self._save_sig = self._save_tuple()
         if self.persist_enabled:
             self._autosave_id = root.after(15000, self._autosave)
-        if self.persist_enabled and sys.platform.startswith("win") and not self.wheels_prompted and not qtweb_available() and qtweb_wheels_present():
+        if self.persist_enabled and sys.platform.startswith("win") and not self.wheels_prompted and not ie_kernel_available() and qtweb_wheels_present():
             root.after(900, self._ask_install_qt)
         if self.persist_enabled and not opts.get("no_upd"):
             root.after(3000, lambda: self.check_update(silent=True))
@@ -7088,7 +7289,7 @@ class XPApp:
 
     # ---- bundled QtWebEngine ("real IE kernel") installer
     def _ask_install_qt(self):
-        if not self.running or qtweb_available() or self.wheels_prompted:
+        if not self.running or ie_kernel_available() or self.wheels_prompted:
             return
         if not sys.platform.startswith("win") or not qtweb_wheels_present():
             return
@@ -7120,7 +7321,7 @@ class XPApp:
             return
         self._qt_result = None
         ok, msg = r
-        if ok and qtweb_available():
+        if ok and ie_kernel_available():
             self.msgbox("Windows XP", "真 IE 内核安装完成！\n\n现在打开 IE，在地址栏输入网址（如 www.douyin.com），\n会用 Chromium 内核窗口打开，可显示视频与脚本网页。", "info")
         else:
             self.msgbox("Windows XP", "真 IE 内核安装失败：\n" + (msg or "")[:400] + "\n\n可手动在命令行执行：\npython -m pip install --no-index --find-links wheels PyQt6 PyQt6-WebEngine", "error")
@@ -7993,12 +8194,15 @@ def main():
     ap.add_argument("--shot", default="", metavar="DIR", help="run scripted demos, save screenshots into DIR and exit")
     ap.add_argument("--save", default="", metavar="FILE", help="save data file (default: winxp_save.json next to winxp.py)")
     ap.add_argument("--qtweb", default="", metavar="URL", help="open URL in the PyQt6 QtWebEngine kernel window (used by the IE app)")
-    ap.add_argument("--embed", type=int, default=0, help="(internal) parent window handle to embed the QtWebEngine view into")
+    ap.add_argument("--wxie", default="", metavar="URL", help="open URL in the Edge WebView2 kernel window (used by the IE app)")
+    ap.add_argument("--embed", type=int, default=0, help="(internal) parent window handle to embed the browser view into")
     ap.add_argument("--embed-cmd", default="", help="(internal) command file for the embedded view")
     ap.add_argument("--embed-state", default="", help="(internal) state file written by the embedded view")
     ap.add_argument("--upd", action="store_true", help="check for cloud updates right after startup")
     ap.add_argument("--no-upd", action="store_true", help="skip the automatic cloud update check at startup")
     args = ap.parse_args()
+    if args.wxie:
+        sys.exit(run_wxie(args.wxie, args.embed, args.embed_cmd, args.embed_state))
     if args.qtweb:
         sys.exit(run_qtweb(args.qtweb, args.embed, args.embed_cmd, args.embed_state))
     if args.save:
