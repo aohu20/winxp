@@ -1,15 +1,16 @@
 {
-  "version": "1.7",
+  "version": "1.71",
   "date": "2026-12-28",
-  "notes": "新增云端更新：启动静默检查，有新版弹窗提示，XP 风格进度窗下载、sha256 校验、自动覆盖并重启，保留存档 winxp_save.json；开始菜单新增 Windows Update，--upd / --no-upd 参数。",
-  "size": 172469897,
-  "sha256": "914ded0a9911ecc7139d2fb15eec09523dc8212363173dfcd341ec9dba21514b",
-  "asset": "WinXP-1.7.zip",
+  "notes": "云端更新改为 Windows XP 式安装：下载后暂存在 winxp_update 目录，不立即覆盖；在关闭计算机或重新启动时（或下次启动前）安装并生效，关机画面提示正在安装更新；存档保留。",
+  "size": 172470893,
+  "sha256": "f5d3495ce574303ef87fc5a5d790a4d64e7b806713996207265e521ffcf5bb20",
+  "asset": "WinXP-1.71.zip",
   "urls": [
-    "https://github.com/aohu20/winxp/releases/latest/download/WinXP-1.7.zip",
-    "https://ghfast.top/https://github.com/aohu20/winxp/releases/latest/download/WinXP-1.7.zip"
+    "https://github.com/aohu20/winxp/releases/latest/download/WinXP-1.71.zip",
+    "https://ghfast.top/https://github.com/aohu20/winxp/releases/latest/download/WinXP-1.71.zip"
   ],
   "history": [
+    {"version": "1.7", "date": "2026-12-28", "notes": "新增云端更新（启动静默检查、开始菜单 Windows Update、--upd/--no-upd），下载后立即覆盖并重启"},
     {"version": "1.6", "date": "2026-12-28", "notes": "真 IE 内核（PyQt6-WebEngine 离线 wheels）、独立存档、修复抖音反爬提示页"}
   ]
 }

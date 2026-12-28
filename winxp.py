@@ -20,7 +20,7 @@ import urllib.request
 from html.parser import HTMLParser
 from tkinter import font as tkfont
 
-VERSION = "1.7"
+VERSION = "1.71"
 TASKBAR_H = 30
 
 # ---------------------------------------------------------------- real XP assets
@@ -6104,6 +6104,67 @@ def winxp_update_urls(meta):
     return urls
 
 
+def winxp_app_dir():
+    return os.path.dirname(os.path.abspath(__file__))
+
+
+def winxp_stage_dir():
+    return os.path.join(winxp_app_dir(), "winxp_update")
+
+
+def winxp_pending_update():
+    pj = os.path.join(winxp_stage_dir(), "pending.json")
+    if not os.path.isfile(pj):
+        return None
+    try:
+        meta = json.loads(open(pj, "r", encoding="utf-8").read())
+        if isinstance(meta, dict) and meta.get("version"):
+            return meta
+    except Exception:
+        pass
+    return None
+
+
+def winxp_apply_pending_update():
+    import shutil
+    sd = winxp_stage_dir()
+    meta = winxp_pending_update()
+    if not meta:
+        shutil.rmtree(sd, ignore_errors=True)
+        return False, ""
+    src = os.path.join(sd, "files")
+    dst = winxp_app_dir()
+    if not os.path.isfile(os.path.join(src, "winxp.py")):
+        shutil.rmtree(sd, ignore_errors=True)
+        return False, ""
+    try:
+        for name in os.listdir(src):
+            if name in ("winxp_save.json", "winxp_save.json.tmp", "__pycache__", "winxp_update"):
+                continue
+            sp = os.path.join(src, name)
+            dp = os.path.join(dst, name)
+            if os.path.isdir(sp):
+                for r2, d2, f2 in os.walk(sp):
+                    rel = os.path.relpath(r2, sp)
+                    tdir = dp if rel == "." else os.path.join(dp, rel)
+                    os.makedirs(tdir, exist_ok=True)
+                    for fn in f2:
+                        a = os.path.join(r2, fn)
+                        b = os.path.join(tdir, fn)
+                        try:
+                            if os.path.isfile(b) and os.path.getsize(b) == os.path.getsize(a) and fn != "winxp.py":
+                                continue
+                        except Exception:
+                            pass
+                        shutil.copy2(a, b)
+            else:
+                shutil.copy2(sp, dp)
+    except Exception:
+        return False, ""
+    shutil.rmtree(sd, ignore_errors=True)
+    return True, str(meta.get("version") or "")
+
+
 class XPApp:
     def __init__(self, root, opts=None):
         opts = opts or {}
@@ -6318,31 +6379,23 @@ class XPApp:
                         break
                 if not src:
                     raise RuntimeError("\u66f4\u65b0\u5305\u91cc\u6ca1\u6709 winxp.py")
-                dst = os.path.dirname(os.path.abspath(__file__))
+                sd = winxp_stage_dir()
+                if os.path.isdir(sd):
+                    shutil.rmtree(sd, ignore_errors=True)
+                sdf = os.path.join(sd, "files")
+                os.makedirs(sdf, exist_ok=True)
                 for name in os.listdir(src):
-                    if name in ("winxp_save.json", "winxp_save.json.tmp", "__pycache__"):
+                    if name in ("winxp_save.json", "winxp_save.json.tmp", "__pycache__", "winxp_update"):
                         continue
-                    sp = os.path.join(src, name)
-                    dp = os.path.join(dst, name)
-                    if os.path.isdir(sp):
-                        for r2, d2, f2 in os.walk(sp):
-                            rel = os.path.relpath(r2, sp)
-                            tdir = dp if rel == "." else os.path.join(dp, rel)
-                            os.makedirs(tdir, exist_ok=True)
-                            for fn in f2:
-                                a = os.path.join(r2, fn)
-                                b = os.path.join(tdir, fn)
-                                try:
-                                    if os.path.isfile(b) and os.path.getsize(b) == os.path.getsize(a):
-                                        continue
-                                except Exception:
-                                    pass
-                                shutil.copy2(a, b)
+                    if os.path.isdir(os.path.join(src, name)):
+                        shutil.copytree(os.path.join(src, name), os.path.join(sdf, name), dirs_exist_ok=True)
                     else:
-                        shutil.copy2(sp, dp)
+                        shutil.copy2(os.path.join(src, name), os.path.join(sdf, name))
+                with open(os.path.join(sd, "pending.json"), "w", encoding="utf-8") as fh:
+                    json.dump({"version": meta.get("version"), "date": meta.get("date"), "notes": meta.get("notes")}, fh, ensure_ascii=False)
                 state["newv"] = meta.get("version")
                 state["pct"] = 100
-                state["msg"] = "\u66f4\u65b0\u5b8c\u6210"
+                state["msg"] = "\u66f4\u65b0\u5df2\u5c31\u7eea\uff0c\u7b49\u5f85\u5173\u673a\u6216\u91cd\u542f\u5b89\u88c5"
                 state["done"] = True
             except Exception as exc:
                 state["err"] = str(exc) or exc.__class__.__name__
@@ -6377,12 +6430,18 @@ class XPApp:
             if state.get("err"):
                 self.msgbox("Windows Update", "\u66f4\u65b0\u5931\u8d25\uff1a\n" + str(state.get("err"))[:400] + "\n\n\u5f53\u524d\u7248\u672c %s \u672a\u6539\u52a8\u3002" % VERSION, "error")
             else:
-                self.msgbox("Windows Update", "\u5df2\u66f4\u65b0\u5230\u7248\u672c %s\uff01\n\n\u70b9\u51fb\u201c\u786e\u5b9a\u201d\u540e\u7a0b\u5e8f\u4f1a\u81ea\u52a8\u91cd\u542f\u3002" % state.get("newv"), "info",
-                            on_result=lambda r: self.restart_self())
+                self.msgbox("Windows Update", "\u65b0\u7248\u672c %s \u5df2\u4e0b\u8f7d\u5e76\u51c6\u5907\u5c31\u7eea\u3002\n\n\u66f4\u65b0\u5c06\u5728\u60a8\u5173\u95ed\u8ba1\u7b97\u673a\u6216\u91cd\u65b0\u542f\u52a8 Windows \u65f6\u81ea\u52a8\u5b89\u88c5\uff0c\u73b0\u5728\u8fd0\u884c\u7684\u7a0b\u5e8f\u548c\u5b58\u6863\u4e0d\u53d7\u5f71\u54cd\u3002" % state.get("newv"), "info",
+                            buttons=[("\u7acb\u5373\u91cd\u65b0\u542f\u52a8", True, True), ("\u7a0d\u540e", False, False)],
+                            on_result=lambda r: self.restart_self() if r else None)
 
         self.root.after(150, poll)
 
     def restart_self(self):
+        try:
+            if winxp_pending_update():
+                winxp_apply_pending_update()
+        except Exception:
+            pass
         try:
             args = [a for a in sys.argv[1:] if a != "--upd"]
             subprocess.Popen([sys.executable, os.path.abspath(__file__)] + args)
@@ -6824,6 +6883,13 @@ class XPApp:
             c._hits.append((cx - r - 4, ys - r - 4, cx + r + 4, ys + r + 30, key))
         cb = XPButton(c, "取消", command=self.cancel_shutdown, width=76)
         c.create_window(px + pw - 96, py + ph - 38, window=cb, anchor="nw")
+        try:
+            pm = winxp_pending_update()
+        except Exception:
+            pm = None
+        if pm:
+            c.create_text(px + 18, py + ph - 26, text="\u5173\u95ed\u6216\u91cd\u65b0\u542f\u52a8\u65f6\u5c06\u5b89\u88c5\u5df2\u4e0b\u8f7d\u7684\u66f4\u65b0 %s" % pm.get("version"),
+                          anchor="w", fill="#D6E6FF", font=F(8))
         c._hits.append((px + pw - 98, py + ph - 40, px + pw - 18, py + ph - 12, "cancel"))
 
         def on_click(e):
@@ -6892,11 +6958,34 @@ class XPApp:
             draw_flag(c, cx - 92, H // 2 - 86, 42)
             c.create_text(cx - 40, H // 2 - 70, text="Windows", anchor="w", fill="#FFFFFF", font=("DejaVu Sans", 24, "bold italic"))
             c.create_text(cx - 40, H // 2 - 42, text="XP", anchor="w", fill="#F28C1E", font=("DejaVu Sans", 15, "bold italic"))
-        c.create_text(cx, H // 2 + 46, text="Windows 正在关机..." if not restart else "Windows 正在重新启动...",
-                      fill="#FFFFFF", font=F(13))
+        pending = None
+        try:
+            pending = winxp_pending_update()
+        except Exception:
+            pending = None
+        if pending:
+            c.create_text(cx, H // 2 + 46, text="\u6b63\u5728\u5b89\u88c5\u66f4\u65b0\uff0c\u8bf7\u52ff\u5173\u95ed\u8ba1\u7b97\u673a...",
+                          fill="#FFFFFF", font=F(13))
+        else:
+            c.create_text(cx, H // 2 + 46, text="Windows 正在关机..." if not restart else "Windows 正在重新启动...",
+                          fill="#FFFFFF", font=F(13))
 
         def later():
             if not self.running:
+                return
+            applied = False
+            if pending:
+                try:
+                    applied, _v = winxp_apply_pending_update()
+                except Exception:
+                    applied = False
+            if restart and applied:
+                try:
+                    c.destroy()
+                except Exception:
+                    pass
+                self._power_c = None
+                self.restart_self()
                 return
             try:
                 c.destroy()
@@ -7266,6 +7355,14 @@ def main():
         os.environ["WINXP_SAVE"] = args.save
     if args.classic:
         FORCE_DRAWN = True
+    if not args.shot:
+        try:
+            if winxp_pending_update():
+                ok_p, _v = winxp_apply_pending_update()
+                if ok_p:
+                    os.execv(sys.executable, [sys.executable, os.path.abspath(__file__)] + sys.argv[1:])
+        except Exception:
+            pass
     root = tk.Tk()
     app = XPApp(root, vars(args))
     if args.upd:
