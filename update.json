@@ -1,18 +1,23 @@
 {
-  "version": "1.85",
+  "version": "1.86",
   "date": "2026-12-29",
-  "notes": "把额外库 unicorn 的 Windows 轮子直接放进包内 wheels/ 目录；打开 WINXP-X86 真内核缺库时优先离线安装，无需联网。",
-  "size": 15638570,
-  "sha256": "ca0f07ea8e29021a5b392a5f7c641f4eb03923635be787b98a86d045c6d3eb7f",
-  "asset": "updates/WinXP-1.84-to-1.85-patch.zip",
+  "notes": "新增云端系统广播：每次启动读取云端 broadcast.txt（没有或为空则跳过），有内容时在桌面右下角弹出显示。",
+  "size": 106102,
+  "sha256": "b74bc188101635f44a5b7491c58a5896ff9e04bb89c753ecefc1e1ce56eb2308",
+  "asset": "updates/WinXP-1.85-to-1.86-patch.zip",
   "urls": [
-    "https://cdn.jsdelivr.net/gh/aohu20/winxp@main/updates/WinXP-1.84-to-1.85-patch.zip",
-    "https://raw.githubusercontent.com/aohu20/winxp/main/updates/WinXP-1.84-to-1.85-patch.zip",
-    "https://ghfast.top/https://raw.githubusercontent.com/aohu20/winxp/main/updates/WinXP-1.84-to-1.85-patch.zip"
+    "https://cdn.jsdelivr.net/gh/aohu20/winxp@main/updates/WinXP-1.85-to-1.86-patch.zip",
+    "https://raw.githubusercontent.com/aohu20/winxp/main/updates/WinXP-1.85-to-1.86-patch.zip",
+    "https://ghfast.top/https://raw.githubusercontent.com/aohu20/winxp/main/updates/WinXP-1.85-to-1.86-patch.zip"
   ],
-  "full_asset": "WinXP-1.85.zip",
-  "full_size": 188053030,
+  "full_asset": "WinXP-1.86.zip",
+  "full_size": 188054084,
   "history": [
+    {
+      "version": "1.85",
+      "date": "2026-12-29",
+      "notes": "把额外库 unicorn 的 Windows 轮子直接放进包内 wheels/ 目录；打开 WINXP-X86 真内核缺库时优先离线安装，无需联网。"
+    },
     {
       "version": "1.84",
       "date": "2026-12-28",

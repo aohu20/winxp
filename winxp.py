@@ -21,7 +21,7 @@ import urllib.request
 from html.parser import HTMLParser
 from tkinter import font as tkfont
 
-VERSION = "1.85"
+VERSION = "1.86"
 TASKBAR_H = 30
 
 # ---------------------------------------------------------------- real XP assets
@@ -7522,6 +7522,39 @@ WINXP_MANIFESTS = [
     "https://ghfast.top/https://raw.githubusercontent.com/%s/main/update.json" % WINXP_REPO,
 ]
 
+WINXP_BROADCASTS = [
+    "https://cdn.jsdelivr.net/gh/%s@main/broadcast.txt" % WINXP_REPO,
+    "https://raw.githubusercontent.com/%s/main/broadcast.txt" % WINXP_REPO,
+    "https://ghfast.top/https://raw.githubusercontent.com/%s/main/broadcast.txt" % WINXP_REPO,
+]
+
+
+def winxp_fetch_broadcast():
+    import queue
+    q = queue.Queue()
+    for u in WINXP_BROADCASTS:
+        def work(u=u):
+            try:
+                req = urllib.request.Request(u, headers={"User-Agent": IE_UA, "Cache-Control": "no-cache"})
+                with urllib.request.urlopen(req, timeout=5) as r:
+                    raw = r.read(16384).decode("utf-8", "replace").strip()
+                q.put(raw if raw else None)
+            except Exception:
+                q.put(None)
+        threading.Thread(target=work, daemon=True).start()
+    deadline = time.time() + 6
+    for _ in range(len(WINXP_BROADCASTS)):
+        rem = deadline - time.time()
+        if rem <= 0:
+            break
+        try:
+            txt = q.get(timeout=rem)
+        except queue.Empty:
+            break
+        if txt:
+            return txt[:600]
+    return None
+
 
 def ver_tuple(v):
     out = []
@@ -7836,6 +7869,8 @@ class XPApp:
             root.after(900, self._ask_install_qt)
         if self.persist_enabled and not opts.get("no_upd"):
             root.after(3000, lambda: self.check_update(silent=True))
+        if not opts.get("no_upd") and not opts.get("shot"):
+            root.after(1200, self.check_broadcast)
 
     # ---- save data
     def _save_tuple(self):
@@ -7950,6 +7985,74 @@ class XPApp:
             mb = 0.0
         self.notify("Windows Update", "\u53d1\u73b0\u65b0\u7248\u672c %s\uff0c\u6b63\u5728\u81ea\u52a8\u4e0b\u8f7d...\n\u4e0b\u8f7d\u5b8c\u6210\u540e\u5728\u5173\u95ed\u8ba1\u7b97\u673a\u6216\u91cd\u65b0\u542f\u52a8\u65f6\u5b89\u88c5\u3002" % newv)
         self.root.after(500, lambda m=meta: self._start_update(m) if self._upd_state is None else None)
+
+    def check_broadcast(self):
+        if getattr(self, "_bc_busy", False):
+            return
+        self._bc_busy = True
+        self._bc_result = "PENDING"
+
+        def work():
+            self._bc_result = winxp_fetch_broadcast()
+
+        threading.Thread(target=work, daemon=True).start()
+        self.root.after(250, self._poll_broadcast)
+
+    def _poll_broadcast(self):
+        if not self.running:
+            return
+        if getattr(self, "_bc_result", None) == "PENDING":
+            self.root.after(250, self._poll_broadcast)
+            return
+        txt = getattr(self, "_bc_result", None)
+        self._bc_busy = False
+        self._bc_result = None
+        if txt:
+            self.show_broadcast(txt)
+
+    def show_broadcast(self, text):
+        try:
+            txt = str(text or "").strip()
+            if not txt:
+                return
+            tw = 320
+            f_title = F(9, True)
+            f_body = F(9)
+            ft = tkfont.Font(font=f_body)
+            chars = max(12, int((tw - 28) / max(8, ft.measure("\u4e2d"))))
+            lines = 0
+            for para in txt.replace("\r", "").split("\n"):
+                lines += max(1, (len(para) + chars - 1) // chars)
+            lines = max(1, min(lines, 12))
+            th = 34 + lines * ft.metrics("linespace") + 14
+            x = self.root.winfo_rootx() + max(0, self.W - tw - 12)
+            y = self.root.winfo_rooty() + max(0, self.H - TASKBAR_H - th - 12)
+            for t in list(getattr(self, "_bc_tops", [])):
+                self._close_notify(t)
+            self._bc_tops = []
+            top = tk.Toplevel(self.root)
+            top.overrideredirect(True)
+            try:
+                top.attributes("-topmost", True)
+            except Exception:
+                pass
+            top.geometry("%dx%d+%d+%d" % (tw, th, x, y))
+            c = tk.Canvas(top, width=tw, height=th, highlightthickness=1, highlightbackground="#0055E5", bg="#FFFFE1", bd=0)
+            c.pack()
+            c.create_rectangle(0, 0, tw, 24, fill="#0055E5", outline="#0055E5")
+            c.create_text(10, 12, text="\u7cfb\u7edf\u5e7f\u64ad", anchor="w", fill="#FFFFFF", font=f_title)
+            c.create_text(tw - 10, 12, text="\u00d7", anchor="e", fill="#FFFFFF", font=F(10, True))
+            c.create_text(12, 32, text=txt, anchor="nw", fill="#222222", font=f_body, width=tw - 24)
+            top.bind("<Button-1>", lambda e, t=top: self._close_notify(t))
+            self._bc_tops = [top]
+            try:
+                play_sound("balloon")
+            except Exception:
+                pass
+            ms = max(12000, min(30000, 6000 + len(txt) * 120))
+            self.root.after(ms, lambda t=top: self._close_notify(t))
+        except Exception:
+            pass
 
     def notify(self, title, text, ms=8000):
         try:
