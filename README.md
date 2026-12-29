@@ -2,6 +2,9 @@
 
 整个 `WinXP/` 文件夹即为完整程序：`winxp.py`（约 7000 行，纯 Python 标准库 tkinter）＋ `assets/` 真实 XP 素材（官方壁纸、Luna 图标、XP 徽标、WAV 音效）＋ `wheels/` 真 IE 内核离线安装包（可选，约 152 MB）＋ `shots/` 运行截图。Windows / macOS / Linux 均可运行；素材缺失时会自动回退到内置矢量自绘。
 
+
+> Windows 7 独立云端版：已单独拆分为独立仓库 `aohu20/win7`（独立更新通道、独立存储位置「Win7存储点位」、独立 Release `Win7-1.0.zip`），下载解压运行 `Win7/win7.py`；本仓库 V2.0 仍保留 XP 内「升级到 Windows 7」升级助手。
+
 ## 运行
 
 Windows 下在文件夹内打开终端运行 `python winxp.py`（或 `pythonw winxp.py` 不弹黑框）；想要原来的自绘卡通画风加 `--classic`。命令行方式（在本文件夹内执行）：
