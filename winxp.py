@@ -21,7 +21,7 @@ import urllib.request
 from html.parser import HTMLParser
 from tkinter import font as tkfont
 
-VERSION = "1.86"
+VERSION = "1.87"
 TASKBAR_H = 30
 
 # ---------------------------------------------------------------- real XP assets
@@ -8365,6 +8365,36 @@ class XPApp:
         self.persist(force=True)
         return nm
 
+    def release_dl_file(self, f):
+        import tempfile
+        nm = f.get("name") or "file.bin"
+        raw = self.dl_bytes(f)
+        td = os.path.join(tempfile.gettempdir(), "winxp_dl", re.sub(r"[^A-Za-z0-9_.-]", "_", nm) or "prog")
+        os.makedirs(td, exist_ok=True)
+        tp = os.path.join(td, nm)
+        with open(tp, "wb") as fh:
+            fh.write(raw)
+        return tp
+
+    def find_dl_exe(self, text):
+        t = (text or "").strip().strip('"').replace("/", "\\")
+        base = t
+        for pre in ("c:\\下载\\", "c:\\downloads\\", "c:\\download\\", ".\\"):
+            if base.lower().startswith(pre):
+                base = base[len(pre):]
+        base = base.strip("\\")
+        if not base:
+            return None
+        low = base.lower()
+        for f in reversed(list(getattr(self, "dl_files", []))):
+            nm = str(f.get("name") or "")
+            full = "\\".join(list(f.get("path") or []) + [nm]).lower()
+            if nm.lower() == low or full == t.lower():
+                return f
+            if low.endswith(".exe") and nm.lower() == low:
+                return f
+        return None
+
     def open_dl_file(self, f):
         pth = "\\".join(list(f.get("path") or []) + [f.get("name") or ""])
         nm = f.get("name") or ""
@@ -8374,13 +8404,7 @@ class XPApp:
             if not res or res == "cancel":
                 return
             try:
-                import tempfile
-                raw = self.dl_bytes(f)
-                td = os.path.join(tempfile.gettempdir(), "winxp_dl", re.sub(r"[^A-Za-z0-9_.-]", "_", nm) or "prog")
-                os.makedirs(td, exist_ok=True)
-                tp = os.path.join(td, nm or "file.bin")
-                with open(tp, "wb") as fh:
-                    fh.write(raw)
+                tp = self.release_dl_file(f)
                 if res == "embed" and ext in (".exe", ".msi"):
                     self.launch_embedded(tp, nm)
                 elif sys.platform.startswith("win"):
@@ -8753,7 +8777,18 @@ class XPApp:
             x -= 76
             b.place(x=x, y=h - 33 - 12 - 23)
             x -= 8
-        XPButton(win.content, "浏览(B)...", command=lambda: msgbox(self, "运行", "浏览功能在复刻版中不可用，请直接输入程序名。", "info"),
+        def browse():
+            try:
+                from tkinter import filedialog
+                p = filedialog.askopenfilename(parent=self.root, title="浏览",
+                                               filetypes=[("可执行文件", "*.exe *.msi *.bat *.cmd"), ("所有文件", "*.*")])
+            except Exception:
+                p = ""
+            if p:
+                ent.delete(0, "end")
+                ent.insert(0, p)
+
+        XPButton(win.content, "浏览(B)...", command=browse,
                  width=84).place(x=64, y=h - 33 - 12 - 23)
         ent.bind("<Return>", go)
         win.after(60, ent.focus_set)
@@ -8785,7 +8820,28 @@ class XPApp:
             return
         p = os.path.expanduser(t)
         if os.path.isfile(p):
-            self.open_app("notepad", path=p)
+            ext = os.path.splitext(p)[1].lower()
+            if ext in (".exe", ".msi"):
+                self.launch_embedded(p, os.path.basename(p))
+            elif ext in (".bat", ".cmd"):
+                try:
+                    subprocess.Popen(["cmd.exe", "/c", p], cwd=os.path.dirname(p) or None)
+                except Exception as exc:
+                    msgbox(self, "运行", "无法启动：\n" + str(exc)[:200], "error")
+            else:
+                self.open_app("notepad", path=p)
+            return
+        f = self.find_dl_exe(t)
+        if f is not None:
+            ext = os.path.splitext(f.get("name") or "")[1].lower()
+            if ext in (".exe", ".msi"):
+                try:
+                    tp = self.release_dl_file(f)
+                    self.launch_embedded(tp, f.get("name") or "")
+                except Exception as exc:
+                    msgbox(self, "运行", "无法运行该文件：\n" + str(exc)[:200], "error")
+            else:
+                self.open_dl_file(f)
             return
         msgbox(self, "运行", "Windows 找不到文件 '%s'。\n请确定文件名是否正确后，再试一次。" % t, "error")
 

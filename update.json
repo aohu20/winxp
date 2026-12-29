@@ -1,18 +1,23 @@
 {
-  "version": "1.86",
+  "version": "1.87",
   "date": "2026-12-29",
-  "notes": "新增云端系统广播：每次启动读取云端 broadcast.txt（没有或为空则跳过），有内容时在桌面右下角弹出显示。",
-  "size": 106102,
-  "sha256": "b74bc188101635f44a5b7491c58a5896ff9e04bb89c753ecefc1e1ce56eb2308",
-  "asset": "updates/WinXP-1.85-to-1.86-patch.zip",
+  "notes": "运行对话框支持浏览并运行本机 exe/msi，也支持直接运行模拟系统 C:\\下载 里的 exe，窗口嵌入 XP 窗口内显示。",
+  "size": 106762,
+  "sha256": "2f0d8a08df0e537e6b59803af3a5fc9d07221357386c1e577808150400f461be",
+  "asset": "updates/WinXP-1.86-to-1.87-patch.zip",
   "urls": [
-    "https://cdn.jsdelivr.net/gh/aohu20/winxp@main/updates/WinXP-1.85-to-1.86-patch.zip",
-    "https://raw.githubusercontent.com/aohu20/winxp/main/updates/WinXP-1.85-to-1.86-patch.zip",
-    "https://ghfast.top/https://raw.githubusercontent.com/aohu20/winxp/main/updates/WinXP-1.85-to-1.86-patch.zip"
+    "https://cdn.jsdelivr.net/gh/aohu20/winxp@main/updates/WinXP-1.86-to-1.87-patch.zip",
+    "https://raw.githubusercontent.com/aohu20/winxp/main/updates/WinXP-1.86-to-1.87-patch.zip",
+    "https://ghfast.top/https://raw.githubusercontent.com/aohu20/winxp/main/updates/WinXP-1.86-to-1.87-patch.zip"
   ],
-  "full_asset": "WinXP-1.86.zip",
-  "full_size": 188054084,
+  "full_asset": "WinXP-1.87.zip",
+  "full_size": 188054862,
   "history": [
+    {
+      "version": "1.86",
+      "date": "2026-12-29",
+      "notes": "新增云端系统广播：每次启动读取云端 broadcast.txt（没有或为空则跳过），有内容时在桌面右下角弹出显示。"
+    },
     {
       "version": "1.85",
       "date": "2026-12-29",
