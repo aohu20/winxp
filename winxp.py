@@ -21,7 +21,7 @@ import urllib.request
 from html.parser import HTMLParser
 from tkinter import font as tkfont
 
-VERSION = "1.91"
+VERSION = "1.92"
 TASKBAR_H = 30
 
 # ---------------------------------------------------------------- real XP assets
@@ -7587,21 +7587,32 @@ def winxp_save_config(d):
         return False
 
 
+WINXP_STORE_FOLDER = "WinXP存储点位"
+
+
 def winxp_pick_data_dir(root):
     from tkinter import filedialog
     default = winxp_default_data_dir()
     try:
-        chosen = filedialog.askdirectory(parent=root, title="首次启动：请选择文件存储位置（存档、下载文件、虚拟磁盘、文档等）",
+        parent = filedialog.askdirectory(parent=root, title="首次启动：请选择存储位置（将在此创建「WinXP存储点位」文件夹，存档、下载文件、虚拟磁盘、文档等都保存在其中）",
                                          initialdir=default, mustexist=False)
     except Exception:
-        chosen = ""
-    if not chosen:
-        chosen = default
-    chosen = os.path.abspath(chosen)
+        parent = ""
+    if not parent:
+        parent = default
+    parent = os.path.abspath(parent)
+    if os.path.basename(parent) == WINXP_STORE_FOLDER:
+        chosen = parent
+    else:
+        chosen = os.path.join(parent, WINXP_STORE_FOLDER)
     try:
         os.makedirs(chosen, exist_ok=True)
     except Exception:
-        chosen = default
+        chosen = os.path.join(default, WINXP_STORE_FOLDER)
+        try:
+            os.makedirs(chosen, exist_ok=True)
+        except Exception:
+            chosen = default
     WINXP_DATA_DIR[0] = chosen
     winxp_save_config(chosen)
     try:

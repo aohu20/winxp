@@ -1,18 +1,23 @@
 {
-  "version": "1.91",
+  "version": "1.92",
   "date": "2026-12-29",
-  "notes": "首次启动弹出文件夹选择框选择文件存储位置，存档/XP_Sim/虚拟磁盘统一存到该目录，并记住配置。",
-  "size": 109963,
-  "sha256": "ddb4f68a8519b0174fbed0557944eb0771f59fe0c998f5a798f9c025a0d3ac4c",
-  "asset": "updates/WinXP-1.90-to-1.91-patch.zip",
+  "notes": "首次启动选择存储位置时自动创建 WinXP存储点位 文件夹，数据统一存入其中。",
+  "size": 110211,
+  "sha256": "925cf8cc3ba03ff9ab288c00b888931b5fa4bc2d046e322d2a86a9a6bfd379b4",
+  "asset": "updates/WinXP-1.91-to-1.92-patch.zip",
   "urls": [
-    "https://cdn.jsdelivr.net/gh/aohu20/winxp@main/updates/WinXP-1.90-to-1.91-patch.zip",
-    "https://raw.githubusercontent.com/aohu20/winxp/main/updates/WinXP-1.90-to-1.91-patch.zip",
-    "https://ghfast.top/https://raw.githubusercontent.com/aohu20/winxp/main/updates/WinXP-1.90-to-1.91-patch.zip"
+    "https://cdn.jsdelivr.net/gh/aohu20/winxp@main/updates/WinXP-1.91-to-1.92-patch.zip",
+    "https://raw.githubusercontent.com/aohu20/winxp/main/updates/WinXP-1.91-to-1.92-patch.zip",
+    "https://ghfast.top/https://raw.githubusercontent.com/aohu20/winxp/main/updates/WinXP-1.91-to-1.92-patch.zip"
   ],
-  "full_asset": "WinXP-1.91.zip",
-  "full_size": 188058844,
+  "full_asset": "WinXP-1.92.zip",
+  "full_size": 188059140,
   "history": [
+    {
+      "version": "1.91",
+      "date": "2026-12-29",
+      "notes": "首次启动弹出文件夹选择框选择文件存储位置，存档/XP_Sim/虚拟磁盘统一存到该目录，并记住配置。"
+    },
     {
       "version": "1.90",
       "date": "2026-12-29",
