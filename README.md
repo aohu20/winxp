@@ -1,4 +1,4 @@
-# Windows XP 桌面模拟器（Python / tkinter · 文件夹版）
+# Windows XP / Windows 7 桌面模拟器（Python / tkinter · 文件夹版）
 
 整个 `WinXP/` 文件夹即为完整程序：`winxp.py`（约 7000 行，纯 Python 标准库 tkinter）＋ `assets/` 真实 XP 素材（官方壁纸、Luna 图标、XP 徽标、WAV 音效）＋ `wheels/` 真 IE 内核离线安装包（可选，约 152 MB）＋ `shots/` 运行截图。Windows / macOS / Linux 均可运行；素材缺失时会自动回退到内置矢量自绘。
 
@@ -18,6 +18,14 @@ python winxp.py --save D:\xp_save.json  # 可选：指定存档文件位置（�
 ```
 
 要求：Python 3.8+，且自带 tkinter。`winxp.py` 与 `assets/` 目录必须在同一级（整个文件夹一起复制，不要只拿 `winxp.py`；也可用环境变量 `WINXP_ASSETS` 指定素材目录）。Pillow 为可选项：有 Pillow 时真实壁纸/徽标会按窗口尺寸平滑缩放，没有时壁纸按原始分辨率居中显示（其余图标直接使用预生成的 16/24/32/48/64 px PNG，不依赖 Pillow）；画图的“另存为 PNG”也用到 Pillow。Windows 下会自动用 `winsound` 播放 `assets/sounds/*.wav` 音效，其他系统静默跳过。
+
+## Windows 7 升级（V2.0）
+
+- 第一次启动（无存档或旧存档）会在开机画面结束后弹出 **Windows 7 升级助手**；也可从桌面“升级到 Windows 7”图标、开始菜单或 系统属性 重新打开。
+- 三个选择：**升级并保留数据**（保留桌面文件、文档、图片、音乐、下载、回收站、存档和设置）、**全新安装（不保留数据）**（会列出被清空的内容并再次确认，确定后清空存档与 `XP_Sim`）、**暂不升级**（继续使用 XP，安装 XP 小更新 2026-12，新增壁纸“晨曦（XP 小更新）”，之后仍可再升级）。
+- 安装 Windows 7 **至少需要 800 MB 可用空间**：升级助手会显示当前可用空间；空间不足时禁止升级并提示，不会改动任何数据。
+- 升级后为 Windows 7 桌面：官方 Harmony 默认壁纸 + 3 张官方 Win7 壁纸可选、Win7 图标集、真实开始球、玻璃任务栏、双栏 Win7 开始菜单（搜索框、所有程序、控制面板、升级助手）、Win7 窗口玻璃边框、Win7 系统属性、Win7 开机动画；保存 `os_version: "win7"`，重启/注销登录后仍保持。
+- 素材来源见 `assets/CREDITS.txt`：B00merang-Artwork/Windows-7（图标）、B00merang-Project/windows-7（开始球）、gfdgd-xi/windows7-wallpapers（官方壁纸）。
 
 ## 已实现功能
 
@@ -56,6 +64,7 @@ python winxp.py --save D:\xp_save.json  # 可选：指定存档文件位置（�
 
 - **1.78 起优先使用 Edge WebView2 内核（wxPython + 系统自带的 Microsoft Edge WebView2 运行库）**：完整支持 HTML5 视频（H.264 / AAC / MSE），抖音、B 站等视频网站可正常播放。程序会自动寻找本机装有 wxPython 的 Python（例如 D:\py312），以 `--wxie URL --embed <父窗口句柄>` 启动子进程，把 wxPython Edge WebView 窗口通过 `SetParent` 内嵌进 IE 窗口页面区；工具栏/地址栏/标题双向同步、随窗口缩放、关闭 IE 时自动清理子进程，机制与下面的 Qt 内嵌一致。没装 wxPython 时自动回退到 PyQt6 + QtWebEngine（Chromium，开源版不含 H.264/AAC，部分视频网站会提示不支持 HTML5 视频）；两者都没有时回退内置静态阅读器。安装真 IE 内核时会顺带尝试安装 wxPython（在线）。
 
+- **2.0 Windows 7 升级与真实素材**：新增「Windows 7 升级助手」——首次启动弹出，可选 **升级并保留数据**、**全新安装（不保留数据，清空前有二次确认）**、**暂不升级（继续 XP 并安装 XP 小更新：新增壁纸「晨曦」、系统属性显示小更新状态）**；升级至少需要 800 MB 可用空间，不足会提示并保护数据。升级后切换为 Windows 7：官方 Harmony 壁纸、Win7 图标集（B00merang）、开始球素材与玻璃任务栏、Win7 开始菜单、Aero 风格窗口边框、Win7 系统属性、Win7 开机动画「正在启动 Windows」；全部更新/重启后保持 Win7，桌面保留“升级到 Windows 7”入口可随时再打开升级助手；广播同步通报。
 - **1.93 修复右键菜单点击无效**：弹出菜单点击时代码调用了不存在的 `close_menus`，导致所有弹出菜单（桌面右键删除/属性、任务栏右键等）点击都没反应；改为正确关闭菜单，桌面右键删除文件并进回收站已恢复正常。
 - **1.92 存储文件夹固定为「WinXP存储点位」**：首次启动选择存储位置时，自动在其中创建名为 `WinXP存储点位` 的文件夹，存档、`XP_Sim`、虚拟磁盘都存进去；如果选的本身就是这个文件夹则不重复嵌套；取消选择时会在程序目录下创建 `WinXP存储点位`。
 - **1.91 首次启动选择文件存储位置**：第一次启动会弹出文件夹选择框，让你选择数据保存目录；之后存档 `winxp_save.json`、`XP_Sim`（桌面/我的文档/图片/音乐）、`winxp_x86.img` 虚拟磁盘都保存在这里；选择结果记在程序目录的 `winxp_config.json`，下次不再询问；直接点取消则使用程序所在目录；如果原程序目录有旧存档而新目录没有，会自动复制一份过去；`--save` 参数或 `WINXP_SAVE` 环境变量仍可覆盖存档路径。
@@ -104,7 +113,7 @@ python winxp.py --save D:\xp_save.json  # 可选：指定存档文件位置（�
 | `img/` | XP 开机徽标（`boot_logo.jpg`）、横版徽标（`logo_h.png`）、带阴影的 XP 旗帜（`flag.png`）、真实绿色开始按钮（`start.png` / 悬停高亮版） |
 | `sounds/` | 13 个 XP 系统音效 WAV（开机/登录/注销/关机/叮/错误/警告/最小化/恢复/菜单/气泡/回收站/开始） |
 
-素材来源：RebornXP（图标、壁纸、徽标、音效）、ShizukuIchi/winXP（象棋用户头像）、B00merang-Artwork/Windows-XP（消息框图标），详见 `assets/CREDITS.txt`。改造后 `winxp.py` 优先加载素材，任何素材缺失或加载失败都会自动回退到内置矢量绘制，不影响运行。
+素材来源：RebornXP（XP 图标、壁纸、徽标、音效）、ShizukuIchi/winXP（用户头像）、B00merang-Artwork/Windows-XP（XP 消息框图标）；Windows 7 部分来自 B00merang-Artwork/Windows-7（图标）、B00merang-Project/windows-7（开始球）、gfdgd-xi/windows7-wallpapers（官方壁纸），详见 `assets/CREDITS.txt`。改造后 `winxp.py` 优先加载素材，任何素材缺失或加载失败都会自动回退到内置矢量绘制，不影响运行。
 
 ## 说明
 

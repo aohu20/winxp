@@ -9,6 +9,7 @@ import math
 import os
 import random
 import re
+import shutil
 import struct
 import subprocess
 import sys
@@ -21,7 +22,7 @@ import urllib.request
 from html.parser import HTMLParser
 from tkinter import font as tkfont
 
-VERSION = "1.93"
+VERSION = "2.0"
 TASKBAR_H = 30
 
 # ---------------------------------------------------------------- real XP assets
@@ -45,7 +46,8 @@ def assets_root():
     return _ASSET_ROOT[0]
 
 
-_ASSET = {"tk": None, "icons": {}, "walls": {}, "imgs": {}, "index": None}
+_ASSET = {"tk": None, "icons": {}, "icons7": {}, "walls": {}, "imgs": {}, "index": None, "index7": None}
+WIN7_ICON_MODE = [False]
 
 
 def _asset_reset(c):
@@ -53,6 +55,7 @@ def _asset_reset(c):
     if _ASSET["tk"] is not tkx:
         _ASSET["tk"] = tkx
         _ASSET["icons"].clear()
+        _ASSET["icons7"].clear()
         _ASSET["walls"].clear()
         _ASSET["imgs"].clear()
 
@@ -73,6 +76,22 @@ def _icon_index():
     return _ASSET["index"]
 
 
+def _icon_index7():
+    if _ASSET["index7"] is None:
+        idx = {}
+        try:
+            root = assets_root()
+            for fn in os.listdir(os.path.join(root, "icons7")):
+                if fn.endswith(".png") and "_" in fn:
+                    k, sz = fn[:-4].rsplit("_", 1)
+                    if sz.isdigit():
+                        idx.setdefault(k, {})[int(sz)] = os.path.join(root, "icons7", fn)
+        except Exception:
+            pass
+        _ASSET["index7"] = idx
+    return _ASSET["index7"]
+
+
 def has_assets():
     return (not FORCE_DRAWN) and bool(_icon_index())
 
@@ -80,19 +99,31 @@ def has_assets():
 def draw_asset_icon(c, x, y, s, kind, tags=()):
     if FORCE_DRAWN:
         return False
-    sizes = _icon_index().get(kind)
+    cache = _ASSET["icons"]
+    key = (kind, 0)
+    sizes = None
+    if WIN7_ICON_MODE[0]:
+        sizes = _icon_index7().get(kind)
+        if sizes:
+            cache = _ASSET["icons7"]
+            key = (kind, 0)
+    if not sizes:
+        sizes = _icon_index().get(kind)
+        cache = _ASSET["icons"]
     if not sizes:
         return False
     _asset_reset(c)
+    if cache is _ASSET["icons7"] and _ASSET["tk"] is not None:
+        pass
     asz = min(sizes, key=lambda v: abs(v - s))
     key = (kind, asz)
-    img = _ASSET["icons"].get(key)
+    img = cache.get(key)
     if img is None:
         try:
             img = tk.PhotoImage(master=c, file=sizes[asz])
         except Exception:
             return False
-        _ASSET["icons"][key] = img
+        cache[key] = img
     c.create_image(x + s / 2.0, y + s / 2.0, image=img, tags=tags)
     return True
 
@@ -478,7 +509,12 @@ def draw_icon(c, x, y, s, kind, tags=()):
         return c.create_arc(x + x0 * u, y + y0 * u, x + x1 * u, y + y1 * u, start=start, extent=extent,
                             style=style, outline=fill, width=max(1, int(round(w * u))) if s > 24 else 1, tags=tc)
 
-    if kind == "computer":
+    if kind == "win7":
+        rect(4, 8, 44, 40, "#1E5FAE", "#0C3E82", 2)
+        for i, (qx, qy) in enumerate(((10, 14), (27, 14), (10, 27), (27, 27))):
+            rect(qx, qy, qx + 13, qy + 11, WIN7_COLORS[i])
+        rect(2, 3, 46, 7, "#3E8BE8")
+    elif kind == "computer":
         rect(2, 4, 40, 31, "#2B6FD6", "#1B4F9C", 2)
         rect(5, 7, 37, 27, "#4A9BF5")
         rect(5, 7, 37, 12, "#8CC4FF")
@@ -712,6 +748,23 @@ def draw_icon(c, x, y, s, kind, tags=()):
 
 
 # ---------------------------------------------------------------- small widgets
+WIN7_COLORS = ("#F25022", "#7FBA00", "#00A4EF", "#FFB900")
+
+
+def draw_win7_logo(c, cx, cy, s, tags=(), glow=False):
+    gap = max(2, s * 0.06)
+    pw = (s - gap) / 2.0
+    xs = (cx - s / 2.0, cx + gap / 2.0)
+    ys = (cy - s / 2.0, cy + gap / 2.0)
+    if glow:
+        for k in range(3):
+            d = s * 0.55 + k * s * 0.10
+            c.create_oval(cx - d, cy - d * 0.7, cx + d, cy + d * 0.7, outline="", fill="#123A6B", stipple="gray25", tags=tags)
+    for i, (x, y) in enumerate(((xs[0], ys[0]), (xs[1], ys[0]), (xs[0], ys[1]), (xs[1], ys[1]))):
+        c.create_rectangle(x, y, x + pw, y + pw, fill=WIN7_COLORS[i], outline="", tags=tags)
+    c.create_rectangle(cx - s / 2.0, cy - s / 2.0, cx + s / 2.0, cy + s / 2.0, outline="#FFFFFF", width=max(1, int(s * 0.045)), tags=tags)
+
+
 class XPButton(tk.Canvas):
     def __init__(self, parent, text="", command=None, width=None, height=23, bg="#ECE9D8",
                  default=False, disabled=False, font=None, pad=16, fg="#000000"):
@@ -1072,7 +1125,71 @@ class XPWindow:
             boxes["min"] = (bx - 50, 4, bx - 29, 25)
         return boxes
 
+    def _draw_frame_win7(self):
+        c = self.canvas
+        W, H = self.w, self.h
+        TH = self.TH
+        act = self.active
+        edge = [(0.0, "#C6E0FB"), (0.35, "#9CC0E8"), (1.0, "#6F97C4")] if act else \
+               [(0.0, "#E6EDF5"), (0.35, "#C8D4E2"), (1.0, "#A7B5C6")]
+        for y in range(H):
+            col = grad_color(edge, y / float(max(1, H - 1)))
+            c.create_line(0, y, W, y, fill=col, tags=("frame",))
+        for x in range(0, 4):
+            c.create_line(x, 0, x, H, fill=grad_color(edge, x / 4.0), tags=("frame",))
+            c.create_line(W - 1 - x, 0, W - 1 - x, H, fill=grad_color(edge, x / 4.0), tags=("frame",))
+        tstops = [(0.0, "#F2F8FE"), (0.45, "#D4E5F8"), (1.0, "#B4CFEA")] if act else \
+                 [(0.0, "#FBFDFF"), (0.45, "#E8EFF7"), (1.0, "#D3DEEA")]
+        c.create_rectangle(4, 4, W - 4, TH, fill="#D4E5F8", outline="", tags=("frame",))
+        for y in range(3, TH):
+            col = grad_color(tstops, (y - 3) / float(max(1, TH - 4)))
+            c.create_line(3, y, W - 3, y, fill=col, tags=("frame",))
+        c.create_line(3, TH, W - 3, TH, fill="#7EA1C7", tags=("frame",))
+        c.create_line(4, 4, W - 4, 4, fill="#FFFFFF", tags=("frame",))
+        c.create_rectangle(4, TH + 1, W - 4, H - 4, fill="#F0F0F0", outline="", tags=("frame",))
+        c.tag_lower("frame")
+        draw_icon(c, 8, 6, 17, self.icon, tags=("frame",))
+        tfont = F(9)
+        maxw = W - 30 - (82 if self.resizable else 34)
+        ttxt = truncate(self.title, tfont, max(20, maxw))
+        c.create_text(30, 16, text=ttxt, anchor="w", fill="#14385F" if act else "#62758B", font=tfont, tags=("frame",))
+        self._draw_title_buttons_win7()
+
+    def _draw_title_buttons_win7(self):
+        c = self.canvas
+        boxes = self._btn_boxes()
+        for kind in ("close", "max", "min"):
+            if kind not in boxes:
+                continue
+            x0, y0, x1, y1 = boxes[kind]
+            hov = self._hover_btn == kind
+            if kind == "close":
+                stops = [(0.0, "#F7B5AA"), (0.35, "#E85543"), (0.85, "#C9271B"), (1.0, "#A91B12")] if hov else \
+                        [(0.0, "#E9A99F"), (0.35, "#D25243"), (0.85, "#AE2A1E"), (1.0, "#8D1B12")]
+                outline = "#7A1A12"
+            else:
+                stops = [(0.0, "#F4FAFF"), (0.4, "#CFE2F7"), (0.85, "#9CBEE3"), (1.0, "#7EA5D0")] if hov else \
+                        [(0.0, "#E6F0FB"), (0.4, "#BBD4EE"), (0.85, "#8BAFD7"), (1.0, "#7499C2")]
+                outline = "#567AA3"
+            grad_round(c, x0, y0, x1, y1, 3, stops, tags=("frame",), outline=outline)
+            gl = "#FFFFFF" if kind != "close" else "#FFFFFF"
+            if kind == "close":
+                for ax, ay, bx, by in ((6, 6, 15, 15), (15, 6, 6, 15)):
+                    c.create_line(x0 + ax, y0 + ay, x0 + bx, y0 + by, fill=gl, width=2, tags=("frame",))
+            elif kind == "min":
+                c.create_rectangle(x0 + 5, y0 + 13, x0 + 15, y0 + 15, fill="#173A60", outline="", tags=("frame",))
+            elif kind == "max":
+                if self.state == "max":
+                    c.create_rectangle(x0 + 4, y0 + 7, x0 + 14, y0 + 16, outline="#173A60", width=2, tags=("frame",))
+                    c.create_rectangle(x0 + 8, y0 + 4, x0 + 17, y0 + 13, outline="#173A60", width=2, tags=("frame",))
+                else:
+                    c.create_rectangle(x0 + 4, y0 + 4, x0 + 16, y0 + 16, outline="#173A60", width=2, tags=("frame",))
+                    c.create_line(x0 + 5, y0 + 4, x0 + 15, y0 + 4, fill="#173A60", width=2, tags=("frame",))
+
     def _draw_frame(self):
+        if self.app.win7:
+            self._draw_frame_win7()
+            return
         c = self.canvas
         W, H = self.w, self.h
         TH = self.TH
@@ -1461,9 +1578,46 @@ class Taskbar:
         self.sync()
         self._tick()
 
+    def _draw_static_win7(self):
+        c = self.c
+        W, H = self.app.W, TASKBAR_H
+        bg = [(0.0, "#3E8BDB"), (0.10, "#1E5FAE"), (0.32, "#164A8A"), (0.70, "#123A6E"), (1.0, "#0C294F")]
+        for y in range(H):
+            c.create_line(0, y, W, y, fill=grad_color(bg, y / float(H - 1)), tags=("stat",))
+        c.create_line(0, 0, W, 0, fill="#BFE1FF", tags=("stat",))
+        c.create_line(0, 1, W, 1, fill="#5FA5E8", tags=("stat",))
+        c.create_line(0, H - 1, W, H - 1, fill="#071C36", tags=("stat",))
+        for yy in range(2, 11):
+            c.create_line(0, yy, W, yy, fill="#FFFFFF", stipple="gray12", tags=("stat",))
+        cx, cy, r = 23, H // 2, 13
+        orb = asset_photo(c, "win7/start_hover.png" if self.start_hover else "win7/start.png", 34, 34)
+        if orb is not None:
+            c.create_image(cx, cy, image=orb, tags=("stat", "start"))
+        else:
+            if self.start_hover:
+                c.create_oval(cx - r - 3, cy - r - 3, cx + r + 3, cy + r + 3, fill="#55A7F2", outline="#CFE8FF", tags=("stat", "start"))
+            else:
+                c.create_oval(cx - r - 2, cy - r - 2, cx + r + 2, cy + r + 2, fill="#0B2E5C", outline="#6FB4F5", tags=("stat", "start"))
+            for k, col in enumerate(("#D7ECFF", "#8CC6FF", "#3A8BE0", "#1D5DAE")):
+                rr = r - k * 2.6
+                c.create_oval(cx - rr, cy - rr, cx + rr, cy + rr, fill=col, outline="", tags=("stat", "start"))
+            draw_win7_logo(c, cx, cy, 12, tags=("stat", "start"))
+        c.create_line(47, 3, 47, H - 3, fill="#5A9BDD", tags=("stat",))
+        c.create_line(48, 3, 48, H - 3, fill="#0B2C54", tags=("stat",))
+        tx = W - 112
+        c.create_polygon(tx + 8, 12, tx + 14, 17, tx + 2, 17, fill="#D6EAFF", outline="", tags=("stat",))
+        c.create_oval(tx + 24, 11, tx + 30, 17, fill="#7FC4FF", outline="#E4F3FF", tags=("stat",))
+        c.create_arc(tx + 20, 7, tx + 34, 21, start=200, extent=140, style="arc", outline="#BFE3FF", width=1, tags=("stat",))
+        draw_icon(c, tx + 38, 5, 20, "volume", tags=("stat",))
+        self.clock_id = c.create_text(W - 9, 15, text="", anchor="e", fill="#FFFFFF", font=F(9), tags=("stat", "clock"))
+        c.tag_raise("clock")
+
     def draw_static(self):
         c = self.c
         c.delete("stat")
+        if self.app.win7:
+            self._draw_static_win7()
+            return
         W, H = self.app.W, TASKBAR_H
         bg = [(0.0, "#4A9AF7"), (0.08, "#2F7FF0"), (0.25, "#245EDC"), (0.8, "#1F55CE"), (1.0, "#1943AE")]
         for y in range(H):
@@ -1508,7 +1662,44 @@ class Taskbar:
         self.clock_id = c.create_text(W - 9, 15, text="", anchor="e", fill="#FFFFFF", font=F(9), tags=("stat", "clock"))
         c.tag_raise("clock")
 
+    def _sync_win7(self):
+        c = self.c
+        c.delete("taskbtn")
+        self.btn_rects = []
+        wins = [w for w in self.app.mgr.wins if w.alive]
+        tx = self.app.W - 112
+        x0, x1 = 200, tx - 6
+        n = len(wins)
+        if n == 0:
+            return
+        bw = min(168, (x1 - x0 - (n - 1) * 3) // n)
+        if bw < 44:
+            bw = 44
+        y0, y1 = 3, 27
+        for i, w in enumerate(wins):
+            bx = x0 + i * (bw + 3)
+            if bx + bw > x1:
+                break
+            self.btn_rects.append((bx, bx + bw, w))
+            is_act = w.active and w.state != "min"
+            if is_act:
+                stops = [(0.0, "#8FC9FF"), (0.18, "#4C9BF0"), (0.55, "#2B78D6"), (1.0, "#1C5DB4")]
+                border = "#CFE8FF"
+            else:
+                stops = [(0.0, "#4B8ED6"), (0.2, "#2A6AB2"), (0.85, "#1B4F8C"), (1.0, "#15406F")]
+                border = "#5E9CD8"
+            grad_round(c, bx, y0, bx + bw, y1, 4, stops, tags=("taskbtn",), outline=border)
+            draw_icon(c, bx + 7, y0 + 3, 17, w.icon, tags=("taskbtn",))
+            tf = F(9, is_act)
+            label = truncate(w.title, tf, bw - 34)
+            c.create_text(bx + 29, (y0 + y1) // 2, text=label, anchor="w", fill="#FFFFFF", font=tf, tags=("taskbtn",))
+            if is_act:
+                c.create_line(bx + 6, y1 - 1, bx + bw - 6, y1 - 1, fill="#BFE3FF", tags=("taskbtn",))
+
     def sync(self):
+        if self.app.win7:
+            self._sync_win7()
+            return
         c = self.c
         c.delete("taskbtn")
         self.btn_rects = []
@@ -1561,7 +1752,7 @@ class Taskbar:
         if x < 104:
             self.app.toggle_start()
             return
-        if 106 <= x < 186:
+        if (not self.app.win7) and 106 <= x < 186:
             if x < 132:
                 self.app.open_app("ie")
             elif x < 156:
@@ -1678,6 +1869,8 @@ class StartMenu:
         add("R", "sep", "", "")
         add("R", "right", "运行...", "run", app.show_run_dialog)
         add("R", "right", "Windows Update", "ie", lambda: app.check_update(False))
+        if not app.win7:
+            add("R", "right", "升级到 Windows 7", "win7", lambda: app.show_upgrade_assistant(True))
         add("R", "right", "帮助和支持", "help", lambda: app.msgbox(
             "帮助和支持中心",
             "欢迎使用 Windows XP 帮助和支持中心。\n\n提示：\n· 双击桌面图标可以打开程序\n· 右键单击桌面可以更改壁纸\n· 开始菜单中的“关闭计算机”可以关机或重启\n· Ctrl+Esc 可以打开开始菜单",
@@ -1897,6 +2090,270 @@ class StartMenu:
             self.app.root.after(10, cb)
 
 
+# ---------------------------------------------------------------- windows 7 start menu
+class Win7StartMenu:
+    W = 420
+    H = 504
+    L = 258
+
+    def __init__(self, app):
+        self.app = app
+        self.visible = False
+        self.c = None
+        self.hits = []
+        self.hover = None
+        self._sub = None
+        self._sub_after = None
+        self._left = []
+        self._right = []
+
+    def _all_programs(self):
+        app = self.app
+        return [
+            dict(label="附件", icon="folder", sub=[
+                dict(label="记事本", icon="notepad", cmd=lambda: app.open_app("notepad")),
+                dict(label="画图", icon="paint", cmd=lambda: app.open_app("paint")),
+                dict(label="计算器", icon="calc", cmd=lambda: app.open_app("calc")),
+                dict(label="命令提示符", icon="cmd", cmd=lambda: app.open_app("cmd")),
+                dict(label="WINXP-X86 真内核", icon="cmd", cmd=lambda: app.open_app("x86kernel")),
+            ]),
+            dict(label="游戏", icon="folder", sub=[
+                dict(label="扫雷", icon="mine", cmd=lambda: app.open_app("minesweeper")),
+                dict(label="纸牌", icon="solitaire", cmd=lambda: app.open_app("solitaire")),
+            ]),
+            dict(sep=True),
+            dict(label="Internet Explorer", icon="ie", cmd=lambda: app.open_app("ie")),
+            dict(label="Windows Media Player", icon="wmp", cmd=lambda: app.open_app("wmp")),
+            dict(sep=True),
+            dict(label="Windows 7 升级助手", icon="win7", cmd=lambda: app.show_win7_assistant_info()),
+            dict(label="系统属性", icon="sysprops", cmd=lambda: app.open_app("sysprops")),
+            dict(label="显示属性", icon="display", cmd=lambda: app.open_app("display")),
+        ]
+
+    def _entries(self):
+        app = self.app
+        left = [
+            ("big", "Internet Explorer", "ie", lambda: app.open_app("ie")),
+            ("big", "Windows Media Player", "wmp", lambda: app.open_app("wmp")),
+            ("sep", "", "", None),
+            ("small", "记事本", "notepad", lambda: app.open_app("notepad")),
+            ("small", "画图", "paint", lambda: app.open_app("paint")),
+            ("small", "计算器", "calc", lambda: app.open_app("calc")),
+            ("small", "扫雷", "mine", lambda: app.open_app("minesweeper")),
+            ("small", "纸牌", "solitaire", lambda: app.open_app("solitaire")),
+            ("small", "命令提示符", "cmd", lambda: app.open_app("cmd")),
+        ]
+        right = [
+            ("right", "我的文档", "docs", lambda: app.open_app("mydocs")),
+            ("right", "我的图片", "pics", lambda: app.open_app("mypics")),
+            ("right", "我的音乐", "media", lambda: app.open_app("mymusic")),
+            ("right", "计算机", "computer", lambda: app.open_app("mycomputer")),
+            ("right", "控制面板", "display", lambda: app.open_app("display")),
+            ("right", "运行...", "run", app.show_run_dialog),
+            ("right", "Windows Update", "ie", lambda: app.check_update(False)),
+            ("right", "Windows 7 升级助手", "win7", lambda: app.show_win7_assistant_info()),
+            ("right", "系统属性", "sysprops", lambda: app.open_app("sysprops")),
+            ("right", "帮助和支持", "help", lambda: app.msgbox(
+                "帮助和支持", "Windows 7 帮助和支持\n\n· 双击桌面图标打开程序\n· 右键桌面更改壁纸\n· 单击开始圆球打开开始菜单\n· 开始菜单可进入 Windows 7 升级助手", "info")),
+        ]
+        return left, right
+
+    def _layout(self):
+        H, L = self.H, self.L
+        W = self.W
+        hits = []
+        y = 12
+        for kind, label, icon, cb in self._left:
+            if kind == "sep":
+                y += 10
+                continue
+            h = 44 if kind == "big" else 31
+            hits.append((8, y, L - 6, y + h, dict(kind=kind, label=label, icon=icon, cb=cb)))
+            y += h
+        hits.append((10, H - 54, L - 10, H - 18, dict(kind="allprog", label="所有程序", icon="run", sub=self._all_programs)))
+        hits.append((10, H - 96, L - 10, H - 62, dict(kind="search", label="搜索程序和文件", icon="ie", cb=lambda: self.app.msgbox(
+            "Windows 搜索", "当前为纯 tkinter 复刻版，搜索索引需在后续更新中提供。\n可使用“运行...”或程序列表启动应用。", "info"))))
+        y = 80
+        for kind, label, icon, cb in self._right:
+            hits.append((L + 4, y, W - 8, y + 32, dict(kind=kind, label=label, icon=icon, cb=cb)))
+            y += 32
+        fy = H - 48
+        hits.append((L + 4, fy, L + 56, H - 6, dict(kind="footer", label="注销", icon="logoff", cb=self.app.logoff)))
+        hits.append((L + 58, fy, W - 8, H - 6, dict(kind="shutdown", label="关机", icon="shutdown", cb=self.app.show_shutdown_dialog)))
+        return hits
+
+    def show(self):
+        if self.visible:
+            return
+        app = self.app
+        self.visible = True
+        self._left, self._right = self._entries()
+        self.c = tk.Canvas(app.root, width=self.W, height=self.H, highlightthickness=0, bd=0, bg="#FFFFFF")
+        self.c._is_startmenu = True
+        self.x = 0
+        self.y = app.H - TASKBAR_H - self.H
+        self.c.place(x=self.x, y=self.y, width=self.W, height=self.H)
+        self.c.bind("<Motion>", self._motion)
+        self.c.bind("<Button-1>", self._click)
+        self.c.bind("<Leave>", self._leave)
+        self.hover = None
+        self.hits = self._layout()
+        self._draw()
+        app.raise_chrome()
+        play_sound("start")
+
+    def hide(self):
+        if not self.visible:
+            return
+        self.visible = False
+        self._close_sub()
+        if self._sub_after:
+            try:
+                self.app.root.after_cancel(self._sub_after)
+            except Exception:
+                pass
+            self._sub_after = None
+        try:
+            if self.c is not None:
+                self.c.destroy()
+        except Exception:
+            pass
+        self.c = None
+
+    def toggle(self):
+        if self.visible:
+            self.hide()
+        else:
+            self.show()
+
+    def _draw(self):
+        c = self.c
+        if c is None:
+            return
+        c.delete("all")
+        W, H, L = self.W, self.H, self.L
+        c.create_rectangle(0, 0, W - 1, H - 1, fill="#0C2C55", outline="#6FAFE8")
+        c.create_line(0, 0, W, 0, fill="#CFE8FF")
+        c.create_rectangle(2, 2, L, H - 2, fill="#F7FAFF", outline="")
+        rg = [(0.0, "#2E6FB5"), (0.35, "#1C4E8C"), (1.0, "#0D2C55")]
+        for yy in range(2, H - 2):
+            c.create_line(L + 1, yy, W - 2, yy, fill=grad_color(rg, (yy - 2) / float(H - 5)))
+        for k in range(4):
+            c.create_line(L + 1, 3 + k * 2, W - 2, 3 + k * 2, fill="#BFE1FF", stipple="gray25")
+        c.create_line(L, 2, L, H - 2, fill="#0A2446")
+        ux, uy = L + 18, 16
+        c.create_oval(ux, uy, ux + 42, uy + 42, fill="#DCEBFA", outline="#FFFFFF", width=2)
+        draw_icon(c, ux + 4, uy + 4, 34, "user")
+        c.create_text(L + 66, 38, text="Administrator", anchor="w", fill="#FFFFFF", font=F(9, True))
+        c.create_text(L + 66, 55, text="Windows 7 Ultimate", anchor="w", fill="#BFE0FF", font=F(7))
+        c.create_line(L + 10, 70, W - 12, 70, fill="#5E9BD8")
+        self.hits = self._layout()
+        for x0, y0, x1, y1, it in self.hits:
+            hov = self.hover is it
+            kind = it.get("kind")
+            mid = (y0 + y1) // 2
+            if kind in ("big", "small"):
+                if hov:
+                    c.create_rectangle(x0, y0, x1, y1, fill="#D9ECFC", outline="#8FBBEA")
+                    c.create_line(x0 + 1, y0 + 1, x0 + 1, y1 - 1, fill="#4C9BF0", width=2)
+                tcol = "#0B2A52"
+                if kind == "big":
+                    draw_icon(c, x0 + 6, y0 + 5, 34, it["icon"])
+                    c.create_text(x0 + 48, mid, text=it["label"], anchor="w", fill=tcol, font=F(9, True))
+                else:
+                    draw_icon(c, x0 + 8, y0 + 4, 23, it["icon"])
+                    c.create_text(x0 + 40, mid, text=it["label"], anchor="w", fill=tcol, font=F(9))
+            elif kind == "allprog":
+                if hov:
+                    c.create_rectangle(x0, y0, x1, y1, fill="#D9ECFC", outline="#8FBBEA")
+                c.create_oval(x0 + 4, mid - 10, x0 + 24, mid + 10, fill="#3F8BD6", outline="#1C5A9E")
+                c.create_polygon(x0 + 10, mid - 5, x0 + 19, mid, x0 + 10, mid + 5, fill="#FFFFFF", outline="")
+                c.create_text(x0 + 34, mid, text=it["label"], anchor="w", fill="#0B2A52", font=F(9, True))
+            elif kind == "search":
+                grad_round(c, x0, y0, x1, y1, 12, [(0.0, "#FFFFFF"), (1.0, "#E9F2FC")], outline="#6FA6DC", tags=())
+                c.create_oval(x0 + 10, mid - 8, x0 + 24, mid + 5, outline="#5C87B5", width=2)
+                c.create_line(x0 + 22, mid + 3, x0 + 29, mid + 10, fill="#5C87B5", width=2)
+                c.create_text(x0 + 36, mid, text=it["label"], anchor="w", fill="#7A98B8", font=F(9))
+            elif kind == "right":
+                if hov:
+                    grad_round(c, x0, y0, x1, y1, 3, [(0.0, "#7FC0F8"), (0.5, "#4A92E0"), (1.0, "#2E6FBE")], outline="#CFE8FF")
+                draw_icon(c, x0 + 5, y0 + 5, 21, it["icon"])
+                c.create_text(x0 + 34, mid, text=it["label"], anchor="w", fill="#FFFFFF", font=F(9))
+            elif kind == "footer":
+                if hov:
+                    c.create_rectangle(x0, y0, x1, y1, fill="#3F7EC4", outline="")
+                draw_icon(c, x0 + 4, mid - 9, 18, it["icon"])
+                c.create_text(x0 + 25, mid, text=it["label"], anchor="w", fill="#FFFFFF", font=F(8, True))
+            elif kind == "shutdown":
+                stops = [(0.0, "#8FC9FF"), (0.2, "#3F8BD6"), (0.75, "#1E5FA8"), (1.0, "#123E75")] if hov else \
+                        [(0.0, "#5E9BD8"), (0.2, "#2C6FB8"), (0.75, "#184C86"), (1.0, "#0E315C")]
+                grad_round(c, x0, y0, x1, y1, 4, stops, outline="#A9D3FF")
+                draw_icon(c, x0 + 5, mid - 8, 17, it["icon"])
+                c.create_text(x0 + 26, mid, text=it["label"], anchor="w", fill="#FFFFFF", font=F(8, True))
+        c.create_rectangle(0, 0, W - 1, H - 1, outline="#5E9BD8")
+
+    def _find(self, x, y):
+        for x0, y0, x1, y1, it in self.hits:
+            if x0 <= x <= x1 and y0 <= y <= y1:
+                return it
+        return None
+
+    def _motion(self, e):
+        it = self._find(e.x, e.y)
+        if it is not self.hover:
+            self.hover = it
+            self._draw()
+            if self._sub_after:
+                try:
+                    self.app.root.after_cancel(self._sub_after)
+                except Exception:
+                    pass
+                self._sub_after = None
+            if it is not None and it.get("sub"):
+                self._sub_after = self.app.root.after(130, lambda it=it: self._open_sub(it))
+
+    def _leave(self, e):
+        pass
+
+    def _open_sub(self, it):
+        self._sub_after = None
+        if self._sub is not None:
+            try:
+                if self._sub in self.app.menus and self._sub.holder.winfo_exists():
+                    return
+            except Exception:
+                pass
+            self._sub = None
+        if not self.visible:
+            return
+        items = it["sub"]() if callable(it["sub"]) else it["sub"]
+        sub = XPMenu(self.app, items, self.W + 2, 0)
+        bottom = self.y + self.H - 6
+        sub.y = max(4, bottom - sub.h)
+        sub.holder.place_configure(x=self.x + self.W + 2, y=sub.y)
+        self._sub = sub
+
+    def _close_sub(self):
+        if self._sub is not None:
+            self._sub.close()
+            self._sub = None
+
+    def _click(self, e):
+        it = self._find(e.x, e.y)
+        if it is None:
+            return
+        if it.get("kind") == "sep":
+            return
+        if it.get("sub"):
+            if self._sub is None:
+                self._open_sub(it)
+            return
+        cb = it.get("cb")
+        self.hide()
+        if cb:
+            self.app.root.after(10, cb)
+
+
 # ---------------------------------------------------------------- wallpaper
 def draw_cloud(c, cx, cy, s, top, bottom, tags="wall"):
     blobs = [(-0.9, 0.15, 0.75, 0.45), (-0.35, -0.22, 0.8, 0.6), (0.35, -0.08, 0.85, 0.55),
@@ -1967,6 +2424,47 @@ def draw_asset_wallpaper(c, W, H, kind):
 def draw_wallpaper(c, W, H, kind="bliss"):
     if draw_asset_wallpaper(c, W, H, kind):
         return
+    if kind == "win7":
+        sky = [(0.0, "#041A3C"), (0.18, "#0A4388"), (0.45, "#1A73CC"), (0.72, "#62AEEA"), (1.0, "#C2E6FF")]
+        for y in range(H):
+            c.create_line(0, y, W, y, fill=grad_color(sky, y / float(H)), tags="wall")
+        cx, cy = W * 0.52, H * 0.56
+        maxr = min(W, H) * 0.78
+        steps = 44
+        for k in range(steps):
+            t = k / float(steps - 1)
+            r = maxr * (1.0 - t * 0.88)
+            col = lerp("#0C4487", "#D6F0FF", t)
+            c.create_oval(cx - r, cy - r * 0.62, cx + r, cy + r * 0.62, fill=col, outline="", tags="wall")
+        for k in range(9):
+            r = maxr * (0.58 + 0.045 * k)
+            col = lerp("#2F7FCC", "#F2FBFF", k / 8.0)
+            c.create_arc(cx - r, cy - r * 0.62, cx + r, cy + r * 0.62, start=196 + k * 2, extent=68,
+                         style="arc", outline=col, width=max(1, int(H * 0.004)), tags="wall")
+        c.create_polygon(W * 0.0, H, W * 0.0, H * 0.74, W * 0.10, H * 0.70, W * 0.24, H * 0.71, W * 0.38, H * 0.78,
+                         W * 0.55, H * 0.88, W * 0.78, H * 0.95, W * 1.0, H * 0.97, W, H,
+                         fill="#2C7C3A", outline="", smooth=True, tags="wall")
+        c.create_polygon(W * 0.0, H, W * 0.0, H * 0.86, W * 0.14, H * 0.80, W * 0.30, H * 0.84, W * 0.46, H * 0.92,
+                         W * 0.66, H * 0.98, W, H, fill="#1C5A2A", outline="", smooth=True, tags="wall")
+        c.create_rectangle(0, 0, W, 2, fill="#9ACBF5", outline="", tags="wall")
+        c.tag_raise("wall")
+        return
+    if kind == "dawn":
+        stops = [(0.0, "#1B3B70"), (0.28, "#5A6DA8"), (0.55, "#E38B7A"), (0.78, "#FFC987"), (1.0, "#FFE6B0")]
+        for y in range(H):
+            c.create_line(0, y, W, y, fill=grad_color(stops, y / float(H)), tags="wall")
+        sx, sy = W * 0.72, H * 0.58
+        for rr, col in ((160, "#FFD9A0"), (112, "#FFE9BE"), (76, "#FFF7DC")):
+            c.create_oval(sx - rr, sy - rr * 0.55, sx + rr, sy + rr * 0.55, fill=col, outline="", tags="wall")
+        for layer, (base, amp, col) in enumerate(((0.70, 22, "#6E6FA0"), (0.80, 16, "#4A4E7C"), (0.90, 10, "#2C3055"))):
+            pts = []
+            for xi in range(0, W + 1, 8):
+                t = xi / float(W)
+                yy = H * base + math.sin(t * 4.5 + layer * 1.7) * amp + math.cos(t * 9 + layer) * amp * 0.25
+                pts += [xi, yy]
+            pts += [W, H, 0, H]
+            c.create_polygon(pts, fill=col, outline="", tags="wall")
+        return
     if kind == "azul":
         for y in range(H):
             c.create_line(0, y, W, y, fill=lerp("#4478B0", "#2F5C8F", y / float(H)), tags="wall")
@@ -2027,9 +2525,9 @@ class Desktop:
         self.wallpaper = app.save.get("wallpaper", "bliss")
         try:
             if self.wallpaper not in [w[1] for w in wallpaper_list()]:
-                self.wallpaper = "bliss"
+                self.wallpaper = "win7" if app.win7 else "bliss"
         except Exception:
-            self.wallpaper = "bliss"
+            self.wallpaper = "win7" if app.win7 else "bliss"
         self.icons = []
         self.selected = None
         self._press = None
@@ -2058,7 +2556,11 @@ class Desktop:
             dict(id="wmp", label="Windows Media Player", icon="wmp", cb=lambda: app.open_app("wmp")),
             dict(id="solitaire", label="纸牌", icon="solitaire", cb=lambda: app.open_app("solitaire")),
             dict(id="sysprops", label="系统属性", icon="sysprops", cb=lambda: app.open_app("sysprops")),
-        ]
+        ] + ([] if app.win7 else [
+            dict(id="win7upgrade", label="升级到 Windows 7", icon="win7",
+                 cb=lambda: app.show_upgrade_assistant(True)),
+        ])
+
 
     def reload_icons(self):
         rows = max(1, (self.app.H - TASKBAR_H - 16) // 88)
@@ -6426,22 +6928,40 @@ def build_sysprops(win, opts):
 
     c1 = tk.Canvas(p1, bg="#FFFFFF", highlightthickness=0, bd=0)
     c1.place(x=0, y=0, relwidth=1.0, relheight=1.0)
-    fl = asset_photo(c1, "img/flag.png", 52, 46)
-    if fl is not None:
-        c1.create_image(22, 12, image=fl, anchor="nw")
+    is7 = bool(app.win7)
+    if is7:
+        draw_win7_logo(c1, 46, 34, 42)
     else:
-        draw_flag(c1, 24, 20, 46)
-    c1.create_text(84, 34, text="Microsoft® Windows XP", anchor="w", fill="#1A3F8F", font=("DejaVu Sans", 13, "bold"))
-    c1.create_text(84, 58, text="Professional", anchor="w", fill="#444444", font=("DejaVu Sans", 10, "italic"))
+        fl = asset_photo(c1, "img/flag.png", 52, 46)
+        if fl is not None:
+            c1.create_image(22, 12, image=fl, anchor="nw")
+        else:
+            draw_flag(c1, 24, 20, 46)
+    c1.create_text(84, 34, text="Microsoft® Windows 7" if is7 else "Microsoft® Windows XP", anchor="w",
+                   fill="#1A4F9E" if is7 else "#1A3F8F", font=("DejaVu Sans", 13, "bold"))
+    c1.create_text(84, 58, text="Ultimate" if is7 else "Professional", anchor="w", fill="#444444", font=("DejaVu Sans", 10, "italic"))
     c1.create_line(24, 84, 370, 84, fill="#C8C8C8")
-    lines = [("系统:", True), ("    Microsoft Windows XP", False), ("    Professional 版本 2002", False),
-             ("    Service Pack 3", False), ("注册到:", True), ("    Administrator", False),
-             ("    52273-640-0000356-23914", False), ("计算机:", True),
-             ("    Intel(R) Pentium(R) 4 CPU 2.40GHz", False), ("    512 MB 的内存", False)]
+    if is7:
+        used = max(int(app.save.get("win7_size_mb") or 800), 800)
+        lines = [("系统:", True), ("    Microsoft Windows 7", False), ("    Ultimate 版本 (Build 7601: Service Pack 1)", False),
+                 ("注册到:", True), ("    Administrator", False), ("    00330-80000-00000-AA123", False),
+                 ("计算机:", True), ("    Intel(R) Core(TM) i3 CPU 2.93GHz", False),
+                 ("    1024 MB 的内存", False), ("    硬盘空间: 最低 800 MB（已用 %d MB）" % used, False)]
+        if app.save.get("win7_keep") is False:
+            lines.append(("安装方式: 全新安装（不保留数据）", False))
+        elif app.save.get("win7_keep") is True:
+            lines.append(("安装方式: 升级（已保留数据）", False))
+    else:
+        lines = [("系统:", True), ("    Microsoft Windows XP", False), ("    Professional 版本 2002", False),
+                 ("    Service Pack 3", False), ("注册到:", True), ("    Administrator", False),
+                 ("    52273-640-0000356-23914", False), ("计算机:", True),
+                 ("    Intel(R) Pentium(R) 4 CPU 2.40GHz", False), ("    512 MB 的内存", False)]
+        if app.save.get("xp_small"):
+            lines.append(("XP 小更新: 已安装（%s）" % app.save.get("xp_small"), False))
     y = 102
     for t, bold in lines:
         c1.create_text(26, y, text=t, anchor="w", fill="#000000", font=F(9, bold))
-        y += 22
+        y += 21
 
     c2 = tk.Canvas(p2, bg="#FFFFFF", highlightthickness=0, bd=0)
     c2.place(x=0, y=0, relwidth=1.0, relheight=1.0)
@@ -6456,6 +6976,14 @@ def build_sysprops(win, opts):
         "计算机名称更改", "更改计算机名需要重新启动计算机。\n（此复刻版中计算机名固定为 DANJIE-PC）", "info", parent=None),
              width=78).place(x=24, y=y + 8)
 
+    def _go_upgrade():
+        win.close()
+        app.show_upgrade_assistant(True)
+
+    if not is7:
+        XPButton(bf, "升级到 Windows 7", command=_go_upgrade, width=126).pack(side="left")
+    else:
+        XPButton(bf, "升级助手", command=app.show_win7_assistant_info, width=86).pack(side="left")
     XPButton(bf, "确定", command=win.close, width=76, default=True).pack(side="right", padx=(8, 0))
     XPButton(bf, "取消", command=win.close, width=76).pack(side="right", padx=(8, 0))
     XPButton(bf, "应用(A)", width=76, disabled=True).pack(side="right", padx=(8, 0))
@@ -6465,7 +6993,10 @@ def build_sysprops(win, opts):
 WALLPAPERS = [("Ascent", "ascent"), ("Autumn", "autumn"), ("Azul", "azul"), ("Bliss", "bliss"),
               ("Follow", "follow"), ("Friend", "friend"), ("Moonflower", "moonflower"),
               ("Radiance", "radiance"), ("Red Moon Desert", "redmoondesert"),
-              ("Tulips", "tulips"), ("Wind", "wind")]
+              ("Tulips", "tulips"), ("Wind", "wind"),
+              ("Windows 7", "win7"), ("Windows 7 · 雪湖日出", "win7_lake"),
+              ("Windows 7 · 山涧瀑布", "win7_fall"), ("Windows 7 · 繁花", "win7_flower"),
+              ("晨曦（XP 小更新）", "dawn")]
 
 
 def wallpaper_list():
@@ -7638,7 +8169,8 @@ def save_path():
 
 def load_save():
     d = dict(version=VERSION, wallpaper="bliss", volume=62, recycle_bin=[], minesweeper={}, solitaire_wins=0,
-             wheels_prompted=False, dl_files=[])
+             wheels_prompted=False, dl_files=[], os_version="xp", win7_declined=False, xp_small="",
+             win7_keep=None, win7_size_mb=0)
     try:
         with open(save_path(), "r", encoding="utf-8") as fh:
             raw = json.load(fh)
@@ -7674,6 +8206,17 @@ def load_save():
         except Exception:
             pass
     d["dl_files"] = dls[-40:]
+    if raw.get("os_version") == "win7":
+        d["os_version"] = "win7"
+    d["win7_declined"] = bool(raw.get("win7_declined"))
+    if isinstance(raw.get("xp_small"), str):
+        d["xp_small"] = raw["xp_small"][:40]
+    if isinstance(raw.get("win7_keep"), bool):
+        d["win7_keep"] = raw["win7_keep"]
+    try:
+        d["win7_size_mb"] = max(0, int(raw.get("win7_size_mb") or 0))
+    except Exception:
+        pass
     return d
 
 
@@ -8055,7 +8598,9 @@ class XPApp:
                 pass
             root.update_idletasks()
             self.W, self.H = w, h
-        root.title("Microsoft Windows XP")
+        self.save = load_save()
+        self.win7 = (self.save.get("os_version") == "win7")
+        root.title("Windows 7" if self.win7 else "Microsoft Windows XP")
         root.protocol("WM_DELETE_WINDOW", self.quit_app)
         self.running = True
         self.menus = []
@@ -8065,7 +8610,8 @@ class XPApp:
         self._boot = None
         self._welcome = None
         self._sd_saved = []
-        self.save = load_save()
+        self._upgrade_c = None
+        self._win7_install_c = None
         self.persist_enabled = not bool(opts.get("shot"))
         self.volume = self.save["volume"]
         self.recycle_bin = list(self.save["recycle_bin"])
@@ -8084,12 +8630,14 @@ class XPApp:
         self._resize_job = None
         self._resize_to = None
         root.bind("<Configure>", self._on_root_configure, add="+")
+        global WIN7_ICON_MODE
         self._init_fs()
         self.vfs = make_vfs()
+        WIN7_ICON_MODE[0] = bool(self.win7)
         self.mgr = WinManager(self)
         self.taskbar = Taskbar(self)
         self.desktop = Desktop(self)
-        self.start = StartMenu(self)
+        self.start = Win7StartMenu(self) if self.win7 else StartMenu(self)
         root.bind_all("<ButtonPress-1>", self._global_click, add="+")
         root.bind_all("<Escape>", self._on_escape, add="+")
         root.bind_all("<Control-Escape>", self._on_ctrl_esc, add="+")
@@ -8108,7 +8656,10 @@ class XPApp:
     def _save_tuple(self):
         return (getattr(self.desktop, "wallpaper", "bliss"), int(self.volume), tuple(self.recycle_bin),
                 tuple(sorted(self.ms_best.items())), int(self.sol_wins), bool(self.wheels_prompted),
-                tuple((tuple(f.get("path") or []), f.get("name"), int(f.get("size") or 0)) for f in self.dl_files))
+                tuple((tuple(f.get("path") or []), f.get("name"), int(f.get("size") or 0)) for f in self.dl_files),
+                "win7" if self.win7 else "xp", bool(self.save.get("win7_declined")),
+                str(self.save.get("xp_small") or ""), self.save.get("win7_keep"),
+                int(self.save.get("win7_size_mb") or 0))
 
     def persist(self, force=False):
         if not getattr(self, "persist_enabled", False):
@@ -8122,8 +8673,17 @@ class XPApp:
         if save_data(version=VERSION, saved_at=time.strftime("%Y-%m-%d %H:%M:%S"),
                      wallpaper=sig[0], volume=sig[1], recycle_bin=list(sig[2]),
                      minesweeper=dict(sig[3]), solitaire_wins=sig[4], wheels_prompted=sig[5],
-                     dl_files=self.dl_files):
-            self._save_sig = sig
+                     dl_files=self.dl_files, os_version=sig[7], win7_declined=sig[8],
+                     xp_small=sig[9], win7_keep=sig[10], win7_size_mb=sig[11]):
+            self._save_tuple_apply(sig)
+
+    def _save_tuple_apply(self, sig):
+        self._save_sig = sig
+        self.save["os_version"] = sig[7]
+        self.save["win7_declined"] = sig[8]
+        self.save["xp_small"] = sig[9]
+        self.save["win7_keep"] = sig[10]
+        self.save["win7_size_mb"] = sig[11]
 
     # ---- main window resize
     def _on_root_configure(self, e):
@@ -8913,6 +9473,14 @@ class XPApp:
             self.mgr.activate(win)
 
     def _on_escape(self, e):
+        if self._upgrade_c is not None:
+            if self._upgrade_page[0] == "confirm":
+                self._upgrade_page[0] = "main"
+                self._upgrade_hover[0] = None
+                self._draw_upgrade_page()
+            else:
+                self.decline_win7()
+            return
         if self.menus:
             self.close_all_menus()
         elif self.start.visible:
@@ -9396,14 +9964,430 @@ class XPApp:
 
         self.root.after(1800, later)
 
-    # ---- boot splash
-    def show_boot(self, then=None, dur=2400):
+    # ---- windows 7 upgrade assistant
+    WIN7_MIN_MB = 800
+
+    def _free_mb(self):
+        try:
+            return int(shutil.disk_usage(winxp_data_dir()).free // (1024 * 1024))
+        except Exception:
+            return 99999
+
+    def maybe_offer_win7(self):
+        if self.win7 or self.opts.get("shot") or not self.persist_enabled:
+            return
+        if self.save.get("win7_declined"):
+            return
+        if self._upgrade_c is not None or self._welcome is not None or self._boot is not None:
+            return
+        self.show_upgrade_assistant(False)
+
+    def show_win7_assistant_info(self):
+        if self.win7:
+            if self.save.get("win7_keep") is False:
+                how = "全新安装（不保留数据）"
+            elif self.save.get("win7_keep") is True:
+                how = "升级并保留数据"
+            else:
+                how = "升级安装"
+            self.msgbox("Windows 7 升级助手",
+                        "当前系统：Windows 7 Ultimate（Build 7601: Service Pack 1）\n安装方式：%s\n占用空间：至少 800 MB\n\n已是最新版本，无需再次升级。\n不升级时的 XP 小更新（若有）已停止接收。" % how,
+                        "info")
+        else:
+            self.show_upgrade_assistant(True)
+
+    def _destroy_upgrade_overlay(self):
+        if self._upgrade_c is not None:
+            try:
+                self._upgrade_c.destroy()
+            except Exception:
+                pass
+            self._upgrade_c = None
+
+    def _upg_draw_button(self, x0, y0, x1, y1, text, hover, kind="normal"):
+        c = self._upgrade_c
+        if kind == "primary":
+            stops = [(0.0, "#8FCBFF"), (0.22, "#4E9BF0"), (0.62, "#2470CE"), (1.0, "#1756A8")] if hover else \
+                    [(0.0, "#6FB4F5"), (0.22, "#3582DE"), (0.62, "#1D5FB6"), (1.0, "#124690")]
+            outline = "#CFE8FF"
+            fg = "#FFFFFF"
+        elif kind == "danger":
+            stops = [(0.0, "#F8B4AA"), (0.25, "#E35244"), (0.7, "#BC261B"), (1.0, "#8F1810")] if hover else \
+                    [(0.0, "#E6A095"), (0.25, "#C84034"), (0.7, "#A02218"), (1.0, "#7A130C")]
+            outline = "#F4CFC9"
+            fg = "#FFFFFF"
+        else:
+            stops = [(0.0, "#FFFFFF"), (0.5, "#EAF3FC"), (1.0, "#D7E7F7")] if hover else \
+                    [(0.0, "#F8FBFF"), (0.5, "#E3EFFA"), (1.0, "#CCDFF2")]
+            outline = "#7FA9D4"
+            fg = "#103B66"
+        grad_round(c, x0, y0, x1, y1, 6, stops, outline=outline, ow=2)
+        c.create_text((x0 + x1) // 2, (y0 + y1) // 2, text=text, fill=fg, font=F(10, True))
+
+    def _draw_upgrade_page(self):
+        c = self._upgrade_c
+        if c is None:
+            return
+        c.delete("all")
         W, H = self.W, self.H
+        page = self._upgrade_page[0]
+        bg = [(0.0, "#081B33"), (0.45, "#123E70"), (1.0, "#0A2242")]
+        for y in range(H):
+            c.create_line(0, y, W, y, fill=grad_color(bg, y / float(max(1, H - 1))))
+        for k in range(4):
+            c.create_line(0, 20 + k * 14, W, 20 + k * 14, fill="#2F6FB5", stipple="gray25")
+        draw_win7_logo(c, W - 96, H - 80, 110, glow=True)
+        cw = min(680, W - 60)
+        ch = min(540, H - 36)
+        x0 = (W - cw) // 2
+        y0 = (H - ch) // 2
+        grad_round(c, x0 + 8, y0 + 10, x0 + cw + 8, y0 + ch + 10, 12, [(0.0, "#04101F"), (1.0, "#04101F")], outline=None)
+        grad_round(c, x0, y0, x0 + cw, y0 + ch, 12, [(0.0, "#FFFFFF"), (0.55, "#F4F9FF"), (1.0, "#E1EEFA")], outline="#7FB3E8", ow=2)
+        hh = 78
+        grad_round(c, x0, y0, x0 + cw, y0 + hh, 12, [(0.0, "#3F8FDB"), (0.45, "#1F60AA"), (1.0, "#113B70")], outline="#2A6FB5")
+        c.create_rectangle(x0 + 1, y0 + hh - 14, x0 + cw - 1, y0 + hh - 1, fill="#113B70", outline="")
+        c.create_oval(x0 + 22, y0 + 14, x0 + 72, y0 + 64, fill="#FFFFFF", outline="#CFE8FF", width=2)
+        draw_win7_logo(c, x0 + 47, y0 + 39, 28)
+        if page == "confirm":
+            c.create_text(x0 + 86, y0 + 30, text="全新安装 Windows 7（不保留数据）", anchor="w", fill="#FFFFFF", font=(UI_FONT, 15, "bold"))
+            c.create_text(x0 + 86, y0 + 54, text="请确认：此操作会清空数据，且不可恢复", anchor="w", fill="#FFD7CF", font=F(9))
+        else:
+            c.create_text(x0 + 86, y0 + 30, text="Windows 7 升级助手", anchor="w", fill="#FFFFFF", font=(UI_FONT, 16, "bold"))
+            c.create_text(x0 + 86, y0 + 54, text="可升级到 Windows 7，也可暂不升级继续使用 Windows XP", anchor="w", fill="#CFE6FF", font=F(9))
+        free = self._free_mb()
+        need = self.WIN7_MIN_MB
+        bx = x0 + 34
+        by = y0 + hh + 20
+        hits = []
+        if page == "confirm":
+            c.create_text(bx, by + 8, text="即将清空以下数据：", anchor="w", fill="#B01818", font=F(11, True))
+            lines = [
+                "· 桌面上的文件以及 我的文档 / 图片 / 音乐 中的全部内容",
+                "· 已下载的文件（C:\\下载）、回收站和所有存档记录",
+                "· 壁纸、音量、扫雷/纸牌成绩等个人设置",
+                "· 原有 Windows XP 系统文件（将替换为 Windows 7）",
+            ]
+            yy = by + 40
+            for t in lines:
+                c.create_text(bx + 4, yy, text=t, anchor="w", fill="#22364D", font=F(10))
+                yy += 28
+            c.create_rectangle(bx, yy + 8, x0 + cw - 34, yy + 74, fill="#FFF4F1", outline="#E0A69D")
+            c.create_text(bx + 14, yy + 28, text="保留数据请返回选择“升级并保留数据”。", anchor="w", fill="#7A2A20", font=F(9, True))
+            c.create_text(bx + 14, yy + 52, text="Windows 7 至少需要 800 MB 可用空间；当前可用：%d MB" % free,
+                          anchor="w", fill="#B01818" if free < need else "#245C2A", font=F(9))
+            bw2 = (cw - 96) // 2
+            r_by = y0 + ch - 74
+            r_no = (x0 + 34, r_by, x0 + 34 + bw2, r_by + 44)
+            r_yes = (x0 + 62 + bw2, r_by, x0 + 62 + bw2 * 2, r_by + 44)
+            hits.append((r_no[0], r_no[1], r_no[2], r_no[3], "confirm_no"))
+            hits.append((r_yes[0], r_yes[1], r_yes[2], r_yes[3], "confirm_yes"))
+            hov = self._upgrade_hover[0]
+            self._upg_draw_button(r_no[0], r_no[1], r_no[2], r_no[3], "取消，返回", hov == "confirm_no", "normal")
+            self._upg_draw_button(r_yes[0], r_yes[1], r_yes[2], r_yes[3], "确定，清空并安装", hov == "confirm_yes", "danger")
+        else:
+            c.create_text(bx, by + 10, text="检测到你的电脑可以升级到 Windows 7 Ultimate（Build 7601）。", anchor="w", fill="#0E2C50", font=F(11, True))
+            if free < need:
+                c.create_text(bx, by + 40, text="磁盘空间不足：Windows 7 至少需要 800 MB 可用空间，当前仅 %d MB。" % free, anchor="w", fill="#B01818", font=F(9, True))
+            else:
+                c.create_text(bx, by + 40, text="Windows 7 至少需要 800 MB 可用空间；当前可用：%d MB（满足要求）。" % free, anchor="w", fill="#245C2A", font=F(9))
+            opts = [
+                ("升级并保留数据（推荐）", "保留桌面文件、文档、图片、音乐、下载文件和现有设置，直接升级到 Windows 7。", "#1B5CA8"),
+                ("全新安装（不保留数据）", "清空桌面文件、文档、下载、回收站、存档和设置，安装全新的 Windows 7。", "#7A2A20"),
+                ("暂不升级（安装 XP 小更新）", "继续使用 Windows XP 并接收 XP 小更新，之后可随时通过“升级到 Windows 7”图标升级。", "#224D2A"),
+            ]
+            yy = by + 70
+            for t, d, col in opts:
+                c.create_text(bx + 4, yy + 8, text="· " + t, anchor="w", fill=col, font=F(10, True))
+                c.create_text(bx + 18, yy + 30, text=d, anchor="w", fill="#33475E", font=F(8))
+                yy += 58
+            r_by = y0 + ch - 152
+            full_w = cw - 68
+            r_ret = (x0 + 34, r_by, x0 + 34 + full_w, r_by + 44)
+            half = (full_w - 14) // 2
+            r_clean = (x0 + 34, r_by + 52, x0 + 34 + half, r_by + 96)
+            r_dec = (x0 + 48 + half, r_by + 52, x0 + 34 + full_w, r_by + 96)
+            # shrink text rows so buttons stay inside card when ch is small
+            hits += [(r_ret[0], r_ret[1], r_ret[2], r_ret[3], "retain"),
+                     (r_clean[0], r_clean[1], r_clean[2], r_clean[3], "clean"),
+                     (r_dec[0], r_dec[1], r_dec[2], r_dec[3], "decline")]
+            hov = self._upgrade_hover[0]
+            self._upg_draw_button(r_ret[0], r_ret[1], r_ret[2], r_ret[3], "升级并保留数据（推荐）", hov == "retain", "primary")
+            self._upg_draw_button(r_clean[0], r_clean[1], r_clean[2], r_clean[3], "全新安装（不保留数据）", hov == "clean", "normal")
+            self._upg_draw_button(r_dec[0], r_dec[1], r_dec[2], r_dec[3], "暂不升级，安装 XP 小更新", hov == "decline", "normal")
+            c.create_text(x0 + cw // 2, y0 + ch - 12, text="Windows 7 最低可用空间要求：800 MB", anchor="center", fill="#6A7F95", font=F(8))
+        self._upgrade_hits = hits
+        c.create_rectangle(0, 0, W - 1, H - 1, outline="#0A203C")
+
+    def _upg_find(self, x, y):
+        for x0, y0, x1, y1, hid in self._upgrade_hits:
+            if x0 <= x <= x1 and y0 <= y <= y1:
+                return hid
+        return None
+
+    def _upg_motion(self, e):
+        hid = self._upg_find(e.x, e.y)
+        if hid != self._upgrade_hover[0]:
+            self._upgrade_hover[0] = hid
+            self._draw_upgrade_page()
+
+    def _upg_click(self, e):
+        hid = self._upg_find(e.x, e.y)
+        if not hid:
+            return
+        page = self._upgrade_page[0]
+        if hid == "retain":
+            self.start_win7_upgrade(True)
+        elif hid == "clean":
+            self._upgrade_page[0] = "confirm"
+            self._upgrade_hover[0] = None
+            self._draw_upgrade_page()
+        elif hid == "decline":
+            self.decline_win7()
+        elif hid == "confirm_no":
+            self._upgrade_page[0] = "main"
+            self._upgrade_hover[0] = None
+            self._draw_upgrade_page()
+        elif hid == "confirm_yes":
+            self.start_win7_upgrade(False)
+
+    def show_upgrade_assistant(self, force=False):
+        if self.win7:
+            self.show_win7_assistant_info()
+            return
+        self._destroy_upgrade_overlay()
+        self.close_all_menus()
+        self.hide_popup()
+        if getattr(self.start, "visible", False):
+            self.start.hide()
+        c = tk.Canvas(self.root, width=self.W, height=self.H, highlightthickness=0, bd=0, bg="#0B2444")
+        c.place(x=0, y=0, width=self.W, height=self.H)
+        c._is_upgrade = True
+        top_widget(c)
+        self._upgrade_c = c
+        self._upgrade_page = ["main"]
+        self._upgrade_hits = []
+        self._upgrade_hover = [None]
+        c.bind("<Motion>", self._upg_motion)
+        c.bind("<Button-1>", self._upg_click)
+        self._draw_upgrade_page()
+
+    def decline_win7(self):
+        self._destroy_upgrade_overlay()
+        self.save["win7_declined"] = True
+        first = not self.save.get("xp_small")
+        self.save["xp_small"] = "2026-12"
+        self.persist(force=True)
+        self.desktop.reload_icons()
+        if first:
+            self.msgbox("Windows XP 小更新",
+                        "你选择了暂不升级，继续使用 Windows XP。\n\n已自动安装 Windows XP 小更新（2026-12）：\n"
+                        "· 新增壁纸「晨曦（XP 小更新）」，可在 显示属性 中选用\n"
+                        "· 系统属性新增 XP 小更新状态显示\n"
+                        "· 桌面与开始菜单保留“升级到 Windows 7”入口，可随时升级\n\n"
+                        "升级 Windows 7 至少需要 800 MB 可用空间，升级时可选保留或不保留数据。",
+                        "info")
+        else:
+            self.msgbox("Windows XP 小更新",
+                        "已暂不升级，继续使用 Windows XP。\nXP 小更新（2026-12）已是最新。\n"
+                        "可随时通过桌面“升级到 Windows 7”图标重新打开升级助手。", "info")
+
+    def start_win7_upgrade(self, retain=True):
+        free = self._free_mb()
+        if free < self.WIN7_MIN_MB:
+            self.msgbox("磁盘空间不足",
+                        "安装 Windows 7 至少需要 800 MB 可用空间。\n当前存储位置可用空间：%d MB。\n"
+                        "请清理磁盘空间后再试，你的数据未被改动。" % free, "error")
+            return
+        self._destroy_upgrade_overlay()
+        self._begin_win7_install(bool(retain))
+
+    def _begin_win7_install(self, retain):
+        self.close_all_menus()
+        self.hide_popup()
+        if getattr(self.start, "visible", False):
+            self.start.hide()
+        if self._win7_install_c is not None:
+            return
+        try:
+            self.mgr.close_all()
+        except Exception:
+            pass
+        if not retain:
+            try:
+                sp = save_path()
+                if os.path.isfile(sp):
+                    os.remove(sp)
+            except Exception:
+                pass
+            try:
+                sim = os.path.join(winxp_data_dir(), "XP_Sim")
+                if os.path.isdir(sim):
+                    shutil.rmtree(sim, ignore_errors=True)
+            except Exception:
+                pass
+            self.recycle_bin = []
+            self.dl_files = []
+            self.ms_best = {}
+            self.sol_wins = 0
+            self.volume = 62
+            self.wheels_prompted = False
+            try:
+                self._init_fs()
+            except Exception:
+                pass
+        self.win7 = True
+        self.save["os_version"] = "win7"
+        self.save["win7_keep"] = bool(retain)
+        self.save["win7_size_mb"] = self.WIN7_MIN_MB
+        self.save["win7_declined"] = False
+        W, H = self.W, self.H
+        c = tk.Canvas(self.root, width=W, height=H, highlightthickness=0, bd=0, bg="#0B1E38")
+        c.place(x=0, y=0, width=W, height=H)
+        c._is_win7_install = True
+        top_widget(c)
+        self._win7_install_c = c
+        t0 = [time.time()]
+        dur = 2.2
+        phases = [
+            (0.00, "正在收集信息"),
+            (0.08, "正在复制 Windows 文件（至少 800 MB）"),
+            (0.38, "正在展开 Windows 文件"),
+            (0.64, "正在安装功能"),
+            (0.84, "正在配置更新"),
+            (0.96, "正在完成安装"),
+        ]
+
+        def tick():
+            if self._win7_install_c is not c:
+                return
+            el = time.time() - t0[0]
+            frac = min(1.0, el / dur)
+            c.delete("all")
+            bg = [(0.0, "#061426"), (0.5, "#0F3560"), (1.0, "#071A33")]
+            for y in range(H):
+                c.create_line(0, y, W, y, fill=grad_color(bg, y / float(max(1, H - 1))))
+            draw_win7_logo(c, W // 2, int(H * 0.32), 76, glow=True)
+            c.create_text(W // 2, int(H * 0.47), text="正在安装 Windows 7", fill="#FFFFFF", font=("DejaVu Sans", 20))
+            mode = "升级（保留数据）" if retain else "全新安装（不保留数据）"
+            c.create_text(W // 2, int(H * 0.47) + 30, text=mode, fill="#A9CBEA", font=F(9))
+            ph = phases[0][1]
+            for th, name in phases:
+                if frac >= th:
+                    ph = name
+            c.create_text(W // 2, int(H * 0.56), text=ph, fill="#E6F2FF", font=F(10))
+            bw = int(min(540, W * 0.55))
+            bx = W // 2 - bw // 2
+            by = int(H * 0.62)
+            grad_round(c, bx, by, bx + bw, by + 22, 8, [(0.0, "#0B2038"), (1.0, "#163C64")], outline="#5C9AD6")
+            fw = max(8, int((bw - 6) * frac))
+            grad_round(c, bx + 3, by + 3, bx + 3 + fw, by + 19, 6, [(0.0, "#7FC4FF"), (0.5, "#2F86DC"), (1.0, "#1A5FB0")], outline=None)
+            c.create_text(W // 2, by + 40, text="%d%%" % int(frac * 100), fill="#FFFFFF", font=F(10, True))
+            c.create_text(W // 2, H - 54, text="请不要关闭计算机，安装期间数据正在写入 WinXP存储点位", fill="#8FA9C4", font=F(8))
+            c.create_text(W // 2, H - 34, text="Windows 7 最低空间要求 800 MB", fill="#5C7A99", font=F(8))
+            if frac >= 1.0:
+                try:
+                    c.destroy()
+                except Exception:
+                    pass
+                self._win7_install_c = None
+                self._apply_win7_ui()
+                self.show_boot(then=lambda: self._win7_install_done(retain), dur=2100, style="win7")
+                return
+            self.root.after(60, tick)
+
+        tick()
+
+    def _apply_win7_ui(self):
+        global WIN7_ICON_MODE
+        self.win7 = True
+        WIN7_ICON_MODE[0] = True
+        try:
+            self.root.title("Windows 7")
+        except Exception:
+            pass
+        try:
+            self.taskbar.c.destroy()
+        except Exception:
+            pass
+        self.taskbar = Taskbar(self)
+        try:
+            if getattr(self.start, "visible", False):
+                self.start.hide()
+            elif getattr(self.start, "c", None) is not None:
+                try:
+                    self.start.c.destroy()
+                except Exception:
+                    pass
+        except Exception:
+            pass
+        self.start = Win7StartMenu(self)
+        self.desktop.wallpaper = "win7"
+        self.desktop.selected = None
+        self.desktop.draw_wallpaper()
+        self.desktop.reload_icons()
+        for w in list(self.mgr.wins):
+            try:
+                w._draw_frame()
+            except Exception:
+                pass
+        try:
+            self.raise_chrome()
+        except Exception:
+            pass
+        self.persist(force=True)
+
+    def _win7_install_done(self, retain):
+        if retain:
+            msg = ("Windows 7 安装完成！\n\n已保留原有数据：桌面文件、我的文档、图片、音乐、下载文件和设置均已保留。\n"
+                   "系统最低占用空间：800 MB（已满足）。\n壁纸已切换为 Windows 7，可在显示属性中更换。")
+        else:
+            msg = ("Windows 7 安装完成！\n\n已按你的选择执行全新安装：原桌面文件、文档、图片、音乐、下载、回收站、存档和设置已清空，无法恢复。\n"
+                   "系统最低占用空间：800 MB（已满足）。")
+        self.msgbox("Windows 7 安装完成", msg, "info")
+
+    # ---- boot splash
+    def show_boot(self, then=None, dur=2400, style=None):
+        W, H = self.W, self.H
+        style = style or ("win7" if self.win7 else "xp")
         c = tk.Canvas(self.root, width=W, height=H, highlightthickness=0, bd=0, bg="#000000")
         c.place(x=0, y=0, width=W, height=H)
         top_widget(c)
-        self._boot = dict(c=c, t0=time.time(), dur=dur, then=then)
+        self._boot = dict(c=c, t0=time.time(), dur=dur, then=then, style=style)
         cx, cy = W // 2, H // 2
+        if style == "win7":
+            c.create_text(cx, int(H * 0.36), text="正在启动 Windows", fill="#FFFFFF", font=("DejaVu Sans", 22))
+            ly = int(H * 0.36) + 66
+            glows = []
+            for rr, stip in ((70, "gray12"), (88, "gray25"), (106, "gray12")):
+                glows.append(c.create_oval(cx - rr, ly - rr * 0.7, cx + rr, ly + rr * 0.7, fill="#1A5FA8", outline="", stipple=stip))
+            draw_win7_logo(c, cx, ly, 56)
+            c.create_text(cx, H - 62, text="版权所有 © 2010 Microsoft Corporation", fill="#8FA6BF", font=F(9))
+            c.create_text(cx, H - 40, text="Windows 7 Ultimate · Python · tkinter 复刻版", fill="#59728C", font=F(8))
+
+            def tick7():
+                if self._boot is None or self._boot.get("c") is not c:
+                    return
+                el = time.time() - self._boot["t0"]
+                phase = int(el * 3) % 3
+                for i, gid in enumerate(glows):
+                    try:
+                        c.itemconfigure(gid, stipple="gray25" if i == phase else "gray12")
+                    except Exception:
+                        pass
+                if el * 1000 >= self._boot["dur"]:
+                    then_fn = self._boot.get("then")
+                    self.cancel_boot()
+                    try:
+                        self.bring_self_to_front()
+                    except Exception:
+                        pass
+                    if then_fn:
+                        then_fn()
+                    return
+                self.root.after(50, tick7)
+
+            tick7()
+            return c
         lw = int(min(620, max(320, W * 0.58)))
         lh = int(round(lw * 349.0 / 571.0))
         lg = asset_photo(c, "img/boot_logo.jpg", lw, lh)
@@ -9784,7 +10768,9 @@ def main():
     if args.shot:
         root.after(250, lambda: run_shots(app, args.shot))
     elif not args.no_splash:
-        root.after(200, lambda: app.show_boot(None))
+        root.after(200, lambda: app.show_boot(lambda: app.maybe_offer_win7()))
+    else:
+        root.after(500, app.maybe_offer_win7)
     root.mainloop()
 
 
