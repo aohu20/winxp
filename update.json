@@ -1,18 +1,23 @@
 {
-  "version": "2.0",
+  "version": "2.01",
   "date": "2026-12-29",
-  "notes": "Windows 7 升级上线：首次启动弹出升级助手，可选保留数据升级 / 全新安装清空数据（二次确认） / 暂不升级并安装 XP 小更新；升级至少需要 800 MB 空间；Win7 官方壁纸、图标集、开始球、玻璃任务栏、Win7 开始菜单与边框、开机动画；广播同步。",
-  "size": 6176016,
-  "sha256": "c87cc0652270b254f265a4bd1cf52097a971ffa3c52ad79786193c215adad05e",
-  "asset": "updates/WinXP-1.93-to-2.0-patch.zip",
+  "notes": "Windows XP 停止支持倒计时：每次启动都会弹出系统广播，显示“Windows XP 将在 N 日后停止支持”，按 2027-01-10 截止日动态计算；离线也显示，联网时与云端广播合并。",
+  "size": 121695,
+  "sha256": "9bb631a271a0ca63930bacd098701a5833396bea389407e94df3ca29ce47c07b",
+  "asset": "updates/WinXP-2.0-to-2.01-patch.zip",
   "urls": [
-    "https://cdn.jsdelivr.net/gh/aohu20/winxp@main/updates/WinXP-1.93-to-2.0-patch.zip",
-    "https://raw.githubusercontent.com/aohu20/winxp/main/updates/WinXP-1.93-to-2.0-patch.zip",
-    "https://ghfast.top/https://raw.githubusercontent.com/aohu20/winxp/main/updates/WinXP-1.93-to-2.0-patch.zip"
+    "https://cdn.jsdelivr.net/gh/aohu20/winxp@main/updates/WinXP-2.0-to-2.01-patch.zip",
+    "https://raw.githubusercontent.com/aohu20/winxp/main/updates/WinXP-2.0-to-2.01-patch.zip",
+    "https://ghfast.top/https://raw.githubusercontent.com/aohu20/winxp/main/updates/WinXP-2.0-to-2.01-patch.zip"
   ],
-  "full_asset": "WinXP-2.0.zip",
-  "full_size": 194125827,
+  "full_asset": "WinXP-2.01.zip",
+  "full_size": 194072906,
   "history": [
+    {
+      "version": "2.0",
+      "date": "2026-12-29",
+      "notes": "Windows 7 升级上线：首次启动弹出升级助手，可选保留数据升级 / 全新安装清空数据 / 暂不升级并安装 XP 小更新；升级至少需要 800 MB 空间；Win7 官方壁纸、图标集、开始球、玻璃任务栏、开始菜单与边框、开机动画；广播同步。"
+    },
     {
       "version": "1.93",
       "date": "2026-12-29",

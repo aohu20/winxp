@@ -2,6 +2,7 @@
 # -*- coding: utf-8 -*-
 """Windows XP Desktop Simulator (pure tkinter, standard library only)."""
 import base64
+import datetime
 import gzip
 import io
 import json
@@ -22,7 +23,7 @@ import urllib.request
 from html.parser import HTMLParser
 from tkinter import font as tkfont
 
-VERSION = "2.0"
+VERSION = "2.01"
 TASKBAR_H = 30
 
 # ---------------------------------------------------------------- real XP assets
@@ -8243,6 +8244,21 @@ WINXP_MANIFESTS = [
     "https://api.github.com/repos/%s/contents/update.json?ref=main" % WINXP_REPO,
 ]
 
+XP_SUPPORT_END = datetime.date(2027, 1, 10)
+
+
+def winxp_support_notice():
+    today = datetime.date.today()
+    days = (XP_SUPPORT_END - today).days
+    if days > 1:
+        return "Windows XP \u5c06\u5728 %d \u65e5\u540e\u505c\u6b62\u652f\u6301\u3002" % days
+    if days == 1:
+        return "Windows XP \u5c06\u5728 1 \u65e5\u540e\uff08\u660e\u65e5\uff09\u505c\u6b62\u652f\u6301\u3002"
+    if days == 0:
+        return "Windows XP \u5c06\u5728\u4eca\u65e5\u505c\u6b62\u652f\u6301\uff0c\u8bf7\u5c3d\u5feb\u5347\u7ea7\u5230 Windows 7\u3002"
+    return "Windows XP \u5df2\u505c\u6b62\u652f\u6301\uff0c\u4e0d\u518d\u63d0\u4f9b\u66f4\u65b0\u4e0e\u7ef4\u62a4\u3002"
+
+
 WINXP_BROADCASTS = [
     "https://cdn.jsdelivr.net/gh/%s@main/broadcast.txt" % WINXP_REPO,
     "https://raw.githubusercontent.com/%s/main/broadcast.txt" % WINXP_REPO,
@@ -8649,8 +8665,10 @@ class XPApp:
             root.after(900, self._ask_install_qt)
         if self.persist_enabled and not opts.get("no_upd"):
             root.after(3000, lambda: self.check_update(silent=True))
-        if not opts.get("no_upd") and not opts.get("shot"):
-            root.after(1200, self.check_broadcast)
+        if not opts.get("shot"):
+            root.after(1200, lambda: self.show_broadcast(winxp_support_notice()))
+            if not opts.get("no_upd"):
+                root.after(1400, self.check_broadcast)
 
     # ---- save data
     def _save_tuple(self):
@@ -8834,7 +8852,7 @@ class XPApp:
         self._bc_busy = False
         self._bc_result = None
         if txt:
-            self.show_broadcast(txt)
+            self.show_broadcast(winxp_support_notice() + "\n" + txt)
 
     def show_broadcast(self, text):
         try:
