@@ -1,18 +1,23 @@
 {
-  "version": "1.93",
+  "version": "2.0",
   "date": "2026-12-29",
-  "notes": "修复弹出右键菜单点击无反应（close_menus 未定义），桌面右键删除/属性恢复。",
-  "size": 110319,
-  "sha256": "b64646e0263c6ae73adc064e6ad6271faff363bde49b61cd7e9e446d348ab91f",
-  "asset": "updates/WinXP-1.92-to-1.93-patch.zip",
+  "notes": "Windows 7 升级上线：首次启动弹出升级助手，可选保留数据升级 / 全新安装清空数据（二次确认） / 暂不升级并安装 XP 小更新；升级至少需要 800 MB 空间；Win7 官方壁纸、图标集、开始球、玻璃任务栏、Win7 开始菜单与边框、开机动画；广播同步。",
+  "size": 6176016,
+  "sha256": "c87cc0652270b254f265a4bd1cf52097a971ffa3c52ad79786193c215adad05e",
+  "asset": "updates/WinXP-1.93-to-2.0-patch.zip",
   "urls": [
-    "https://cdn.jsdelivr.net/gh/aohu20/winxp@main/updates/WinXP-1.92-to-1.93-patch.zip",
-    "https://raw.githubusercontent.com/aohu20/winxp/main/updates/WinXP-1.92-to-1.93-patch.zip",
-    "https://ghfast.top/https://raw.githubusercontent.com/aohu20/winxp/main/updates/WinXP-1.92-to-1.93-patch.zip"
+    "https://cdn.jsdelivr.net/gh/aohu20/winxp@main/updates/WinXP-1.93-to-2.0-patch.zip",
+    "https://raw.githubusercontent.com/aohu20/winxp/main/updates/WinXP-1.93-to-2.0-patch.zip",
+    "https://ghfast.top/https://raw.githubusercontent.com/aohu20/winxp/main/updates/WinXP-1.93-to-2.0-patch.zip"
   ],
-  "full_asset": "WinXP-1.93.zip",
-  "full_size": 188059270,
+  "full_asset": "WinXP-2.0.zip",
+  "full_size": 194125827,
   "history": [
+    {
+      "version": "1.93",
+      "date": "2026-12-29",
+      "notes": "修复弹出右键菜单点击无反应（close_menus 未定义），桌面右键删除/属性恢复。"
+    },
     {
       "version": "1.92",
       "date": "2026-12-29",
