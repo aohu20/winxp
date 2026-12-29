@@ -1,18 +1,23 @@
 {
-  "version": "1.89",
+  "version": "1.90",
   "date": "2026-12-29",
-  "notes": "补全右键菜单：资源管理器文件/空白处、记事本正文、任务栏均支持右键菜单。",
-  "size": 108208,
-  "sha256": "989b613d61f80bec6361dc8b6ce60219d0be27212b06a1b21f4357908630fc8d",
-  "asset": "updates/WinXP-1.88-to-1.89-patch.zip",
+  "notes": "优化嵌入运行 EXE/MSI：自动 UAC 提权、选最大窗口嵌入、窗口关闭自动切换新窗口、跟踪子进程并整树清理。",
+  "size": 109196,
+  "sha256": "7b5c537ede1c9ef410231d1ea002a5bc7066448443a27ab6d96f8dff400f891e",
+  "asset": "updates/WinXP-1.89-to-1.90-patch.zip",
   "urls": [
-    "https://cdn.jsdelivr.net/gh/aohu20/winxp@main/updates/WinXP-1.88-to-1.89-patch.zip",
-    "https://raw.githubusercontent.com/aohu20/winxp/main/updates/WinXP-1.88-to-1.89-patch.zip",
-    "https://ghfast.top/https://raw.githubusercontent.com/aohu20/winxp/main/updates/WinXP-1.88-to-1.89-patch.zip"
+    "https://cdn.jsdelivr.net/gh/aohu20/winxp@main/updates/WinXP-1.89-to-1.90-patch.zip",
+    "https://raw.githubusercontent.com/aohu20/winxp/main/updates/WinXP-1.89-to-1.90-patch.zip",
+    "https://ghfast.top/https://raw.githubusercontent.com/aohu20/winxp/main/updates/WinXP-1.89-to-1.90-patch.zip"
   ],
-  "full_asset": "WinXP-1.89.zip",
-  "full_size": 188056728,
+  "full_asset": "WinXP-1.90.zip",
+  "full_size": 188057957,
   "history": [
+    {
+      "version": "1.89",
+      "date": "2026-12-29",
+      "notes": "补全右键菜单：资源管理器文件/空白处、记事本正文、任务栏均支持右键菜单。"
+    },
     {
       "version": "1.88",
       "date": "2026-12-29",

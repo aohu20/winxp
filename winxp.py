@@ -21,7 +21,7 @@ import urllib.request
 from html.parser import HTMLParser
 from tkinter import font as tkfont
 
-VERSION = "1.89"
+VERSION = "1.90"
 TASKBAR_H = 30
 
 # ---------------------------------------------------------------- real XP assets
@@ -7882,6 +7882,54 @@ def winxp_embed_child(child, parent, w, h):
         return False
 
 
+def winxp_run_elevated(exe_path, params=""):
+    try:
+        import ctypes
+        from ctypes import wintypes
+
+        class SHELLEXECUTEINFOW(ctypes.Structure):
+            _fields_ = [("cbSize", wintypes.DWORD), ("fMask", wintypes.DWORD), ("hwnd", wintypes.HWND),
+                        ("lpVerb", wintypes.LPCWSTR), ("lpFile", wintypes.LPCWSTR), ("lpParameters", wintypes.LPCWSTR),
+                        ("lpDirectory", wintypes.LPCWSTR), ("nShow", ctypes.c_int), ("hInstApp", wintypes.HINSTANCE),
+                        ("lpIDList", ctypes.c_void_p), ("lpClass", wintypes.LPCWSTR), ("hkeyClass", wintypes.HANDLE),
+                        ("dwHotKey", wintypes.DWORD), ("hIconOrMonitor", wintypes.HANDLE), ("hProcess", wintypes.HANDLE)]
+        sei = SHELLEXECUTEINFOW()
+        sei.cbSize = ctypes.sizeof(sei)
+        sei.fMask = 0x00000040 | 0x00000100
+        sei.hwnd = 0
+        sei.lpVerb = "runas"
+        sei.lpFile = exe_path
+        sei.lpParameters = params or None
+        sei.lpDirectory = os.path.dirname(exe_path) or None
+        sei.nShow = 1
+        if not ctypes.windll.shell32.ShellExecuteExW(ctypes.byref(sei)):
+            return None, int(ctypes.GetLastError())
+        pid = None
+        if sei.hProcess:
+            try:
+                pid = int(ctypes.windll.kernel32.GetProcessId(sei.hProcess))
+            except Exception:
+                pid = None
+            try:
+                ctypes.windll.kernel32.CloseHandle(sei.hProcess)
+            except Exception:
+                pass
+        return pid, 0
+    except Exception as exc:
+        return None, str(exc)
+
+
+def winxp_win_area(hwnd):
+    try:
+        import ctypes
+        from ctypes import wintypes
+        rc = wintypes.RECT()
+        ctypes.windll.user32.GetWindowRect(hwnd, ctypes.byref(rc))
+        return max(0, int(rc.right) - int(rc.left)) * max(0, int(rc.bottom) - int(rc.top))
+    except Exception:
+        return 0
+
+
 class XPApp:
     def __init__(self, root, opts=None):
         opts = opts or {}
@@ -8571,19 +8619,24 @@ class XPApp:
             win.content.configure(bg="#ECE9D8")
             holder = tk.Frame(win.content, bg="#ECE9D8")
             holder.pack(fill="both", expand=True)
-            lbl = tk.Label(holder, text="正在启动 %s ..." % nm, bg="#ECE9D8", fg="#003399", font=F(10, True))
+            lbl = tk.Label(holder, text="正在启动 %s ...\n如弹出“用户账户控制”请点“是”" % nm, bg="#ECE9D8", fg="#003399", font=F(10, True))
             lbl.pack(expand=True)
             box = tk.Frame(holder, bg="#000000", bd=0, highlightthickness=0)
         except Exception:
             box = None
-        state = dict(child=0, embedded=False, pid=0, err=None)
+        state = dict(child=0, embedded=False, pid=0, err=None, pids=set())
         ext = os.path.splitext(exe_path)[1].lower()
 
         def cleanup():
+            pids = set(state.get("pids") or set())
             pid = state.get("pid")
             if pid:
+                pids.add(pid)
+            for pp in list(pids):
+                if not pp:
+                    continue
                 try:
-                    subprocess.run(["taskkill", "/T", "/F", "/PID", str(pid)], creationflags=0x08000000,
+                    subprocess.run(["taskkill", "/T", "/F", "/PID", str(pp)], creationflags=0x08000000,
                                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=6)
                 except Exception:
                     pass
@@ -8594,14 +8647,30 @@ class XPApp:
             try:
                 d = os.path.dirname(exe_path) or "."
                 if ext == ".msi":
-                    p = subprocess.Popen(["msiexec", "/i", exe_path], cwd=d)
-                else:
+                    pid, ec = winxp_run_elevated(os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "System32", "msiexec.exe"),
+                                                 '/i "%s"' % exe_path)
+                    if pid:
+                        state["pid"] = pid
+                    else:
+                        state["err"] = ("已取消管理员授权" if ec == 1223 else "无法提权启动安装程序（错误 %s）" % ec)
+                    return
+                try:
                     p = subprocess.Popen([exe_path], cwd=d)
-                state["pid"] = p.pid
+                    state["pid"] = p.pid
+                    return
+                except Exception as exc:
+                    we = getattr(exc, "winerror", None)
+                    if we == 740 or isinstance(exc, PermissionError):
+                        pid, ec = winxp_run_elevated(exe_path)
+                        if pid:
+                            state["pid"] = pid
+                            state["elevated"] = True
+                        else:
+                            state["err"] = ("已取消管理员授权" if ec == 1223 else "无法提权启动程序（错误 %s）" % ec)
+                        return
+                    raise
             except Exception as exc:
                 state["err"] = str(exc) or exc.__class__.__name__
-                if getattr(exc, "winerror", None) == 740:
-                    state["elev"] = True
         threading.Thread(target=launch, daemon=True).start()
         core = re.match(r"[A-Za-z]{4,}", os.path.splitext(nm)[0])
         core = core.group(0).lower() if core else ""
@@ -8616,71 +8685,83 @@ class XPApp:
         if box is not None:
             box.bind("<Configure>", resize)
 
+        def collect_pids(pid):
+            pids, names = winxp_proc_tree(pid)
+            if core and len(core) >= 4:
+                for pp, en in names.items():
+                    e2 = (en or "").lower()
+                    if core in e2:
+                        pids.add(pp)
+            pids.discard(os.getpid())
+            state["pids"] = set(state.get("pids") or set()) | set(pids)
+            return state["pids"]
+
+        def find_wins():
+            best = None
+            for hwnd, cpid, title in winxp_enum_win_for_pids(state.get("pids") or set()):
+                area = winxp_win_area(hwnd)
+                if area < 10000:
+                    continue
+                if best is None or area > best[0]:
+                    best = (area, hwnd, cpid, title)
+            return best
+
+        def embed_win(hwnd, title):
+            try:
+                if lbl is not None:
+                    lbl.destroy()
+            except Exception:
+                pass
+            try:
+                box.place(x=0, y=0, relwidth=1, relheight=1)
+                win.content.update_idletasks()
+            except Exception:
+                pass
+            ok = winxp_embed_child(hwnd, box.winfo_id(), box.winfo_width(), box.winfo_height())
+            state["child"] = hwnd
+            state["embedded"] = bool(ok)
+            try:
+                win.set_title((title or nm)[:40])
+            except Exception:
+                pass
+
         def tick():
             if not getattr(win, "alive", False):
                 cleanup()
                 return
             if state.get("err"):
-                if state.get("elev"):
-                    try:
-                        win.close()
-                    except Exception:
-                        pass
-                    try:
-                        os.startfile(exe_path)
-                    except Exception:
-                        pass
-                    self.msgbox("运行程序", "%s 需要管理员权限才能启动，已改为在真实 Windows 窗口运行（UAC 弹窗请点“是”）。" % nm, "info")
-                    return
                 if lbl is not None:
                     try:
-                        lbl.configure(text="启动失败：" + str(state["err"])[:120])
+                        lbl.configure(text="启动失败：" + str(state["err"])[:160])
                     except Exception:
                         pass
                 return
+            pid = state.get("pid")
+            if not pid:
+                try:
+                    win.after(300, tick)
+                except Exception:
+                    pass
+                return
+            collect_pids(pid)
             if not state.get("embedded"):
-                pid = state.get("pid")
-                if pid:
-                    pids, names = winxp_proc_tree(pid)
-                    if core and len(core) >= 4:
-                        for pp, en in names.items():
-                            if core in (en or "").lower():
-                                pids.add(pp)
-                    pids.discard(os.getpid())
-                    wins = winxp_enum_win_for_pids(pids)
-                    if wins and box is not None:
-                        hwnd, cpid, title = wins[0]
-                        try:
-                            if lbl is not None:
-                                lbl.destroy()
-                        except Exception:
-                            pass
-                        try:
-                            box.place(x=0, y=0, relwidth=1, relheight=1)
-                            win.content.update_idletasks()
-                        except Exception:
-                            pass
-                        ok = winxp_embed_child(hwnd, box.winfo_id(), box.winfo_width(), box.winfo_height())
-                        state["child"] = hwnd
-                        state["embedded"] = True
-                        if title:
-                            try:
-                                win.set_title(title[:40])
-                            except Exception:
-                                pass
-                        if not ok:
-                            try:
-                                win.set_title(nm[:40])
-                            except Exception:
-                                pass
+                best = find_wins()
+                if best and box is not None:
+                    embed_win(best[1], best[3])
             else:
                 ch = state.get("child")
                 if not ch or not winxp_is_window(ch):
-                    try:
-                        win.close()
-                    except Exception:
-                        pass
-                    return
+                    state["embedded"] = False
+                    state["child"] = 0
+                    best = find_wins()
+                    if best and box is not None:
+                        embed_win(best[1], best[3])
+                    else:
+                        try:
+                            win.close()
+                        except Exception:
+                            pass
+                        return
             try:
                 win.after(450, tick)
             except Exception:
