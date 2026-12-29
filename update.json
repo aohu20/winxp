@@ -1,18 +1,23 @@
 {
-  "version": "1.84",
-  "date": "2026-12-28",
-  "notes": "新增 WINXP-X86 真内核（开始菜单→所有程序→附件）：真实 x86 机器码引导扇区+内核+COM 程序在 Unicorn CPU 上运行，磁盘是真实的 16MB FAT16 镜像 winxp_x86.img；命令 HELP/DIR/TYPE/RUN/WRITE/CLS/VER/EXIT，可运行 .COM 程序、真实读写磁盘扇区并持久保存；仅需额外库 unicorn（缺库时自动提示安装）。",
-  "size": 104708,
-  "sha256": "c6b04569ccfbfad516102df9684aac2b57feb0713c00fdecfe4f56813986082b",
-  "asset": "updates/WinXP-1.84-patch.zip",
+  "version": "1.85",
+  "date": "2026-12-29",
+  "notes": "把额外库 unicorn 的 Windows 轮子直接放进包内 wheels/ 目录；打开 WINXP-X86 真内核缺库时优先离线安装，无需联网。",
+  "size": 15638570,
+  "sha256": "ca0f07ea8e29021a5b392a5f7c641f4eb03923635be787b98a86d045c6d3eb7f",
+  "asset": "updates/WinXP-1.84-to-1.85-patch.zip",
   "urls": [
-    "https://cdn.jsdelivr.net/gh/aohu20/winxp@main/updates/WinXP-1.84-patch.zip",
-    "https://raw.githubusercontent.com/aohu20/winxp/main/updates/WinXP-1.84-patch.zip",
-    "https://ghfast.top/https://raw.githubusercontent.com/aohu20/winxp/main/updates/WinXP-1.84-patch.zip"
+    "https://cdn.jsdelivr.net/gh/aohu20/winxp@main/updates/WinXP-1.84-to-1.85-patch.zip",
+    "https://raw.githubusercontent.com/aohu20/winxp/main/updates/WinXP-1.84-to-1.85-patch.zip",
+    "https://ghfast.top/https://raw.githubusercontent.com/aohu20/winxp/main/updates/WinXP-1.84-to-1.85-patch.zip"
   ],
-  "full_asset": "WinXP-1.84.zip",
-  "full_size": 172499006,
+  "full_asset": "WinXP-1.85.zip",
+  "full_size": 188053030,
   "history": [
+    {
+      "version": "1.84",
+      "date": "2026-12-28",
+      "notes": "新增 WINXP-X86 真内核（开始菜单→所有程序→附件）：真实 x86 机器码引导扇区+内核+COM 程序在 Unicorn CPU 上运行，磁盘是真实的 16MB FAT16 镜像 winxp_x86.img；命令 HELP/DIR/TYPE/RUN/WRITE/CLS/VER/EXIT，可运行 .COM 程序、真实读写磁盘扇区并持久保存；仅需额外库 unicorn（缺库时自动提示安装）。"
+    },
     {
       "version": "1.83",
       "date": "2026-12-28",

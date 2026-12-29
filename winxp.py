@@ -21,7 +21,7 @@ import urllib.request
 from html.parser import HTMLParser
 from tkinter import font as tkfont
 
-VERSION = "1.84"
+VERSION = "1.85"
 TASKBAR_H = 30
 
 # ---------------------------------------------------------------- real XP assets
@@ -7299,18 +7299,38 @@ class X86VM(object):
                 self.halted = True
 
 
+def x86_install_unicorn():
+    base = [sys.executable, "-m", "pip", "install", "--disable-pip-version-check", "--no-input"]
+    wheels = qtweb_wheels_dir()
+    attempts = []
+    try:
+        if sys.platform.startswith("win") and os.path.isdir(wheels) and any(f.lower().startswith("unicorn") and f.lower().endswith(".whl") for f in os.listdir(wheels)):
+            attempts.append(base + ["--no-index", "--find-links", wheels, "unicorn"])
+    except Exception:
+        pass
+    attempts += [base + ["unicorn"], base + ["-i", "https://pypi.tuna.tsinghua.edu.cn/simple", "unicorn"],
+                 base + ["-i", "https://mirrors.aliyun.com/pypi/simple/", "unicorn"]]
+    msg = ""
+    for cmd in attempts:
+        try:
+            r = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=300,
+                               creationflags=(0x08000000 if sys.platform.startswith("win") else 0))
+            if r.returncode == 0:
+                return True, ""
+            out = (r.stdout or b"").decode("utf-8", "replace").strip()
+            msg = out.splitlines()[-1] if out else ("pip exit %s" % r.returncode)
+        except Exception as exc:
+            msg = str(exc) or exc.__class__.__name__
+    return False, msg
+
+
 def build_x86kernel(win, opts):
     app = win.app
     if not x86_has_unicorn():
         def after(res):
             if res:
                 def work():
-                    try:
-                        subprocess.run([sys.executable, "-m", "pip", "install", "unicorn"], timeout=180,
-                                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                                       creationflags=(0x08000000 if sys.platform.startswith("win") else 0))
-                    except Exception:
-                        pass
+                    app._x86_install_res = x86_install_unicorn()
                     app._x86_pip_done = True
                 app._x86_pip_done = False
                 threading.Thread(target=work, daemon=True).start()
@@ -7318,12 +7338,13 @@ def build_x86kernel(win, opts):
                 def poll():
                     if app._x86_pip_done:
                         ok = x86_has_unicorn()
+                        emsg = (app._x86_install_res[1] if isinstance(getattr(app, "_x86_install_res", None), tuple) else "") or ""
                         app.msgbox("WINXP-X86", ("unicorn 安装成功，请重新从开始菜单打开 WINXP-X86 真内核。" if ok else
-                                    "unicorn 安装失败，请手动执行：pip install unicorn"), "info" if ok else "error")
+                                    "unicorn 安装失败。\n" + emsg[:200] + "\n可手动执行：python -m pip install --no-index --find-links wheels unicorn"), "info" if ok else "error")
                     else:
                         win.after(500, poll)
                 win.after(500, poll)
-        app.msgbox("WINXP-X86", "运行真内核需要额外库 unicorn（约 16 MB，pip install unicorn）。\n现在自动安装吗？", "question",
+        app.msgbox("WINXP-X86", "运行真内核需要额外库 unicorn（约 16 MB）。\n安装包已自带 wheels/unicorn 离线轮子，优先离线安装，缺失时再联网。\n现在自动安装吗？", "question",
                    buttons=[("安装", True, True), ("取消", False, False)], on_result=after)
         return
     img = os.path.join(winxp_app_dir(), "winxp_x86.img")
