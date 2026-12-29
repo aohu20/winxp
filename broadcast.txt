@@ -1,3 +1,2 @@
-欢迎使用 Windows XP 模拟器（V2.02）！
-Windows XP 将在 2027 年 1 月 10 日后停止支持，每次启动都会弹出系统广播显示剩余天数。
-在 XP 内升级到 Windows 7 后，会提示下载独立版 Windows 7 模拟器（含应用商店）。
+欢迎使用 Windows XP 模拟器（V2.03）！
+所有额外库已放进 wheels 文件夹；每次启动自动检测当前 Python，缺少 PyQt6/WebEngine、wxPython 或 unicorn 时自动离线安装，失败才联网重试。

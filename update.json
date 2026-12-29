@@ -1,18 +1,24 @@
 {
-  "version": "2.02",
+  "version": "2.03",
   "date": "2026-12-29",
-  "notes": "XP 内升级到 Windows 7 后，提示当前为模拟 Win7 桌面、不含独立版应用商店，并提供“下载独立版”按钮引导下载独立版 Windows 7 模拟器（含应用商店与 AI 模型）。",
-  "size": 122225,
-  "sha256": "a6f0c3d2dc5babfb6cdff6abc27c98c0038d189b65574fe71d203ffe61c434e4",
-  "asset": "updates/WinXP-2.01-to-2.02-patch.zip",
+  "notes": "所有额外库（PyQt6/WebEngine、wxPython 3.8-3.13、unicorn）放入 wheels 文件夹；每次启动自动检测当前 Python，缺少的库自动离线安装，失败才回退在线源。",
+  "size": 94640079,
+  "sha256": "97991b1f25f2f3acda6e33ef0a4562a0b4efbef652264145d03fb38ee9a2197d",
+  "asset": "updates/WinXP-2.02-to-2.03-patch.zip",
   "urls": [
-    "https://cdn.jsdelivr.net/gh/aohu20/winxp@main/updates/WinXP-2.01-to-2.02-patch.zip",
-    "https://raw.githubusercontent.com/aohu20/winxp/main/updates/WinXP-2.01-to-2.02-patch.zip",
-    "https://ghfast.top/https://raw.githubusercontent.com/aohu20/winxp/main/updates/WinXP-2.01-to-2.02-patch.zip"
+    "https://cdn.jsdelivr.net/gh/aohu20/winxp@main/updates/WinXP-2.02-to-2.03-patch.zip",
+    "https://cdn.jsdelivr.net/gh/aohu20/winxp@v2.03/updates/WinXP-2.02-to-2.03-patch.zip",
+    "https://raw.githubusercontent.com/aohu20/winxp/main/updates/WinXP-2.02-to-2.03-patch.zip",
+    "https://ghfast.top/https://raw.githubusercontent.com/aohu20/winxp/main/updates/WinXP-2.02-to-2.03-patch.zip"
   ],
   "full_asset": "WinXP-2.02.zip",
   "full_size": 194073433,
   "history": [
+    {
+      "version": "2.02",
+      "date": "2026-12-29",
+      "notes": "XP 内升级到 Windows 7 后，提示当前为模拟 Win7 桌面、不含独立版应用商店，并提供“下载独立版”按钮引导下载独立版 Windows 7 模拟器（含应用商店与 AI 模型）。"
+    },
     {
       "version": "2.01",
       "date": "2026-12-29",

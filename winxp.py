@@ -23,7 +23,7 @@ import urllib.request
 from html.parser import HTMLParser
 from tkinter import font as tkfont
 
-VERSION = "2.02"
+VERSION = "2.03"
 TASKBAR_H = 30
 
 # ---------------------------------------------------------------- real XP assets
@@ -5103,39 +5103,84 @@ def qtweb_wheels_present():
         return False
 
 
-def qtweb_install():
-    base = [sys.executable, "-m", "pip", "install", "--disable-pip-version-check", "--no-input"]
-    wheels = qtweb_wheels_dir()
-    has_wh = qtweb_wheels_present() and sys.platform.startswith("win")
-    pkgs = ["PyQt6", "PyQt6-WebEngine"]
-    online = [base + pkgs,
-              base + ["-i", "https://pypi.tuna.tsinghua.edu.cn/simple"] + pkgs,
-              base + ["-i", "https://mirrors.aliyun.com/pypi/simple/"] + pkgs]
-    attempts = ([base + ["--no-index", "--find-links", wheels] + pkgs] + online) if has_wh else online
-    msg = ""
-    for cmd in attempts:
-        try:
-            r = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=1200)
-            out = (r.stdout or b"").decode("utf-8", "replace").strip()
-            if r.returncode == 0:
-                try:
-                    wcmd = [sys.executable, "-m", "pip", "install", "--disable-pip-version-check", "--no-input", "wxPython"]
-                    for extra in ([], ["-i", "https://pypi.tuna.tsinghua.edu.cn/simple"], ["-i", "https://mirrors.aliyun.com/pypi/simple/"]):
-                        try:
-                            rw = subprocess.run(wcmd + extra, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=900)
-                            if rw.returncode == 0:
-                                break
-                        except Exception:
-                            pass
-                    _WX_PY[0] = False
-                except Exception:
-                    pass
-                return True, ""
-            msg = out.splitlines()[-1] if out else ("pip exit %s" % r.returncode)
-        except Exception as exc:
-            msg = str(exc) or exc.__class__.__name__
-    return False, msg
+EXTRA_LIB_NAMES = ("PyQt6 / PyQt6-WebEngine", "wxPython", "unicorn")
 
+
+def _extra_mod_ok(name):
+    try:
+        import importlib.util
+        return importlib.util.find_spec(name) is not None
+    except Exception:
+        return False
+
+
+def extra_libs_missing():
+    out = []
+    if not (_extra_mod_ok("PyQt6") and _extra_mod_ok("PyQt6.QtWebEngineWidgets")):
+        out.append("PyQt6 / PyQt6-WebEngine")
+    if not (_extra_mod_ok("wx") and _extra_mod_ok("wx.html2")):
+        out.append("wxPython")
+    if not _extra_mod_ok("unicorn"):
+        out.append("unicorn")
+    return out
+
+
+def extra_libs_install(missing=None, status=None):
+    if not sys.platform.startswith("win"):
+        return False, "仅 Windows 自动安装", []
+    wheels = qtweb_wheels_dir()
+    if not qtweb_wheels_present():
+        return False, "缺少 wheels 文件夹或离线安装包", []
+    missing = list(extra_libs_missing() if missing is None else missing)
+    if not missing:
+        return True, "", []
+    base = [sys.executable, "-m", "pip", "install", "--disable-pip-version-check", "--no-input"]
+    groups = []
+    if any(x.startswith("PyQt6") for x in missing):
+        groups.append(("PyQt6 / PyQt6-WebEngine", ["PyQt6", "PyQt6-WebEngine"], []))
+    if any(x == "wxPython" for x in missing):
+        groups.append(("wxPython", ["wxPython"], ["--no-deps"]))
+    if any(x == "unicorn" for x in missing):
+        groups.append(("unicorn", ["unicorn"], []))
+    installed = []
+    errors = []
+    for label, pkgs, extra in groups:
+        if status:
+            try:
+                status(label)
+            except Exception:
+                pass
+        cmds = [base + extra + ["--no-index", "--find-links", wheels] + pkgs,
+                base + extra + pkgs,
+                base + extra + ["-i", "https://pypi.tuna.tsinghua.edu.cn/simple"] + pkgs,
+                base + extra + ["-i", "https://mirrors.aliyun.com/pypi/simple/"] + pkgs]
+        ok = False
+        msg = ""
+        for cmd in cmds:
+            try:
+                r = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=1800)
+                out = (r.stdout or b"").decode("utf-8", "replace").strip()
+                if r.returncode == 0:
+                    ok = True
+                    break
+                msg = out.splitlines()[-1] if out else ("pip exit %s" % r.returncode)
+            except Exception as exc:
+                msg = str(exc) or exc.__class__.__name__
+        if ok:
+            installed.append(label)
+        else:
+            errors.append("%s: %s" % (label, msg))
+    try:
+        _WX_PY[0] = False
+        _IE_KERNEL_CACHE[0] = None
+    except Exception:
+        pass
+    return (len(errors) == 0), "; ".join(errors), installed
+
+
+def qtweb_install():
+    ok, msg, _installed = extra_libs_install()
+    return ok, msg
 
 DL_EXTS = (".exe", ".msi", ".msix", ".zip", ".rar", ".7z", ".apk", ".dmg", ".pkg", ".iso")
 
@@ -8661,8 +8706,8 @@ class XPApp:
         self._save_sig = self._save_tuple()
         if self.persist_enabled:
             self._autosave_id = root.after(15000, self._autosave)
-        if self.persist_enabled and sys.platform.startswith("win") and not self.wheels_prompted and not ie_kernel_available() and qtweb_wheels_present():
-            root.after(900, self._ask_install_qt)
+        if self.persist_enabled and sys.platform.startswith("win") and not opts.get("shot"):
+            root.after(900, self._start_auto_libs)
         if self.persist_enabled and not opts.get("no_upd"):
             root.after(3000, lambda: self.check_update(silent=True))
         if not opts.get("shot"):
@@ -9114,6 +9159,58 @@ class XPApp:
         except Exception:
             pass
         self.quit_app()
+
+    # ---- bundled extra libraries: check every launch, auto-install missing ones offline
+    def _start_auto_libs(self):
+        if getattr(self, "_auto_libs_running", False):
+            return
+        if not sys.platform.startswith("win"):
+            return
+        try:
+            missing = extra_libs_missing()
+        except Exception:
+            missing = []
+        if not missing or not qtweb_wheels_present():
+            return
+        self._auto_libs_running = True
+        self._auto_libs_result = None
+        try:
+            self.notify("Windows XP", "检测到缺少额外库（%s），正在从 wheels 文件夹自动安装…" % "、".join(missing), 7000)
+        except Exception:
+            pass
+
+        def work():
+            try:
+                ok, msg, installed = extra_libs_install(missing)
+            except Exception as exc:
+                ok, msg, installed = False, str(exc), []
+            self._auto_libs_result = (ok, msg, installed)
+
+        threading.Thread(target=work, daemon=True).start()
+        self.root.after(600, self._poll_auto_libs)
+
+    def _poll_auto_libs(self):
+        if not self.running:
+            return
+        r = getattr(self, "_auto_libs_result", None)
+        if r is None:
+            self.root.after(600, self._poll_auto_libs)
+            return
+        self._auto_libs_result = None
+        self._auto_libs_running = False
+        ok, msg, installed = r
+        try:
+            _WX_PY[0] = False
+            _IE_KERNEL_CACHE[0] = None
+        except Exception:
+            pass
+        try:
+            if ok:
+                self.notify("Windows XP", "额外库已自动安装完成：%s" % "、".join(installed), 8000)
+            else:
+                self.notify("Windows XP", "额外库自动安装未完成：%s" % (msg or "")[:140], 10000)
+        except Exception:
+            pass
 
     # ---- bundled QtWebEngine ("real IE kernel") installer
     def _ask_install_qt(self):

@@ -3,7 +3,7 @@
 整个 `WinXP/` 文件夹即为完整程序：`winxp.py`（约 7000 行，纯 Python 标准库 tkinter）＋ `assets/` 真实 XP 素材（官方壁纸、Luna 图标、XP 徽标、WAV 音效）＋ `wheels/` 真 IE 内核离线安装包（可选，约 152 MB）＋ `shots/` 运行截图。Windows / macOS / Linux 均可运行；素材缺失时会自动回退到内置矢量自绘。
 
 
-> Windows 7 独立云端版：已单独拆分为独立仓库 `aohu20/win7`（独立更新通道、独立存储位置「Win7存储点位」、独立 Release `Win7-1.0.zip`），下载解压运行 `Win7/win7.py`；本仓库 V2.02 仍保留 XP 内「升级到 Windows 7」升级助手，并在升级后引导下载独立版 Windows 7 模拟器。
+> Windows 7 独立云端版：已单独拆分为独立仓库 `aohu20/win7`（独立更新通道、独立存储位置「Win7存储点位」、独立 Release `Win7-1.0.zip`），下载解压运行 `Win7/win7.py`；本仓库 V2.03 仍保留 XP 内「升级到 Windows 7」升级助手，并在升级后引导下载独立版 Windows 7 模拟器。
 
 ## 运行
 
@@ -67,6 +67,7 @@ python winxp.py --save D:\xp_save.json  # 可选：指定存档文件位置（�
 
 - **1.78 起优先使用 Edge WebView2 内核（wxPython + 系统自带的 Microsoft Edge WebView2 运行库）**：完整支持 HTML5 视频（H.264 / AAC / MSE），抖音、B 站等视频网站可正常播放。程序会自动寻找本机装有 wxPython 的 Python（例如 D:\py312），以 `--wxie URL --embed <父窗口句柄>` 启动子进程，把 wxPython Edge WebView 窗口通过 `SetParent` 内嵌进 IE 窗口页面区；工具栏/地址栏/标题双向同步、随窗口缩放、关闭 IE 时自动清理子进程，机制与下面的 Qt 内嵌一致。没装 wxPython 时自动回退到 PyQt6 + QtWebEngine（Chromium，开源版不含 H.264/AAC，部分视频网站会提示不支持 HTML5 视频）；两者都没有时回退内置静态阅读器。安装真 IE 内核时会顺带尝试安装 wxPython（在线）。
 
+- **2.03 额外库全部随包与每次启动自动安装**：`wheels/` 补齐 PyQt6、PyQt6-WebEngine、PyQt6-sip、unicorn 以及 wxPython 4.2.2/4.3.2/4.4.0（覆盖 Windows amd64 Python 3.8/3.10/3.11/3.12/3.13）；每次启动自动检测当前 Python，缺少额外库时后台从 `wheels/` 离线自动安装（不再弹窗询问），离线失败才回退在线源。
 - **2.02 升级后引导独立版 Windows 7**：在 XP 内完成“升级到 Windows 7”或进入 Windows 7 桌面后点击升级助手，会提示当前只是 XP 内的模拟 Win7 桌面、不含独立版应用商店，并提供“下载独立版”按钮打开 `https://github.com/aohu20/win7/releases/latest`；独立版才带应用商店与 10 个 AI 模型。
 - **2.01 开机系统广播停止支持倒计时**：每次启动 Windows XP 模拟器都会在右下角弹出「系统广播」，显示“Windows XP 将在 N 日后停止支持”（按 2027-01-10 截止日动态计算，截止当天提示今日停止支持，之后提示已停止支持）；即使离线或关闭云端更新检查也会显示，联网时与云端广播合并显示。
 - **2.0 Windows 7 升级与真实素材**：新增「Windows 7 升级助手」——首次启动弹出，可选 **升级并保留数据**、**全新安装（不保留数据，清空前有二次确认）**、**暂不升级（继续 XP 并安装 XP 小更新：新增壁纸「晨曦」、系统属性显示小更新状态）**；升级至少需要 800 MB 可用空间，不足会提示并保护数据。升级后切换为 Windows 7：官方 Harmony 壁纸、Win7 图标集（B00merang）、开始球素材与玻璃任务栏、Win7 开始菜单、Aero 风格窗口边框、Win7 系统属性、Win7 开机动画「正在启动 Windows」；全部更新/重启后保持 Win7，桌面保留“升级到 Windows 7”入口可随时再打开升级助手；广播同步通报。
