@@ -21,7 +21,7 @@ import urllib.request
 from html.parser import HTMLParser
 from tkinter import font as tkfont
 
-VERSION = "1.92"
+VERSION = "1.93"
 TASKBAR_H = 30
 
 # ---------------------------------------------------------------- real XP assets
@@ -939,9 +939,12 @@ class XPMenu:
                 self._open_sub(it)
             return
         cmd = it.get("cmd")
-        self.app.close_menus()
+        self.app.close_all_menus()
         if cmd:
-            self.app.root.after(10, cmd)
+            try:
+                self.app.root.after(10, cmd)
+            except Exception:
+                pass
 
     def _on_release(self, e):
         pass
