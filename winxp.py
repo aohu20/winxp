@@ -21,7 +21,7 @@ import urllib.request
 from html.parser import HTMLParser
 from tkinter import font as tkfont
 
-VERSION = "1.90"
+VERSION = "1.91"
 TASKBAR_H = 30
 
 # ---------------------------------------------------------------- real XP assets
@@ -7436,7 +7436,7 @@ def build_x86kernel(win, opts):
         app.msgbox("WINXP-X86", "运行真内核需要额外库 unicorn（约 16 MB）。\n安装包已自带 wheels/unicorn 离线轮子，优先离线安装，缺失时再联网。\n现在自动安装吗？", "question",
                    buttons=[("安装", True, True), ("取消", False, False)], on_result=after)
         return
-    img = os.path.join(winxp_app_dir(), "winxp_x86.img")
+    img = os.path.join(winxp_data_dir(), "winxp_x86.img")
     boot = bytes.fromhex(X86_BOOT_HEX)
     try:
         vm = X86VM(img, boot)
@@ -7541,11 +7541,85 @@ APP_REG = {
 
 
 # ---------------------------------------------------------------- save data
+WINXP_DATA_DIR = [""]
+
+
+def winxp_default_data_dir():
+    return os.path.dirname(os.path.abspath(__file__))
+
+
+def winxp_config_path():
+    return os.path.join(winxp_default_data_dir(), "winxp_config.json")
+
+
+def winxp_data_dir():
+    if WINXP_DATA_DIR[0]:
+        return WINXP_DATA_DIR[0]
+    p = (os.environ.get("WINXP_SAVE") or "").strip()
+    if p:
+        return os.path.dirname(os.path.abspath(p))
+    return winxp_default_data_dir()
+
+
+def winxp_load_config():
+    try:
+        with open(winxp_config_path(), "r", encoding="utf-8") as fh:
+            raw = json.load(fh)
+        d = raw.get("data_dir") if isinstance(raw, dict) else None
+        if isinstance(d, str) and d.strip():
+            d = os.path.abspath(d.strip())
+            os.makedirs(d, exist_ok=True)
+            WINXP_DATA_DIR[0] = d
+            return True
+    except Exception:
+        pass
+    return False
+
+
+def winxp_save_config(d):
+    try:
+        tmp = winxp_config_path() + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as fh:
+            json.dump({"data_dir": d}, fh, ensure_ascii=False, indent=1)
+        os.replace(tmp, winxp_config_path())
+        return True
+    except Exception:
+        return False
+
+
+def winxp_pick_data_dir(root):
+    from tkinter import filedialog
+    default = winxp_default_data_dir()
+    try:
+        chosen = filedialog.askdirectory(parent=root, title="首次启动：请选择文件存储位置（存档、下载文件、虚拟磁盘、文档等）",
+                                         initialdir=default, mustexist=False)
+    except Exception:
+        chosen = ""
+    if not chosen:
+        chosen = default
+    chosen = os.path.abspath(chosen)
+    try:
+        os.makedirs(chosen, exist_ok=True)
+    except Exception:
+        chosen = default
+    WINXP_DATA_DIR[0] = chosen
+    winxp_save_config(chosen)
+    try:
+        old = os.path.join(default, "winxp_save.json")
+        new = os.path.join(chosen, "winxp_save.json")
+        if os.path.abspath(chosen) != os.path.abspath(default) and not os.path.isfile(new) and os.path.isfile(old):
+            import shutil
+            shutil.copy2(old, new)
+    except Exception:
+        pass
+    return chosen
+
+
 def save_path():
     p = (os.environ.get("WINXP_SAVE") or "").strip()
     if p:
         return p
-    return os.path.join(os.path.dirname(os.path.abspath(__file__)), "winxp_save.json")
+    return os.path.join(winxp_data_dir(), "winxp_save.json")
 
 
 def load_save():
@@ -8502,8 +8576,12 @@ class XPApp:
 
     # ---- fs
     def _init_fs(self):
-        base = os.path.join(os.path.expanduser("~"), "XP_Sim")
+        base = os.path.join(winxp_data_dir(), "XP_Sim")
         self.fs_root = base
+        try:
+            os.makedirs(base, exist_ok=True)
+        except Exception:
+            pass
         for d in ("我的文档", "桌面", "图片", "音乐"):
             try:
                 os.makedirs(os.path.join(base, d), exist_ok=True)
@@ -9679,6 +9757,11 @@ def main():
         except Exception:
             pass
     root = tk.Tk()
+    if not args.shot and not (os.environ.get("WINXP_SAVE") or "").strip():
+        if not winxp_load_config():
+            winxp_pick_data_dir(root)
+    else:
+        winxp_load_config()
     app = XPApp(root, vars(args))
     if not args.shot:
         root.after(150, app.bring_self_to_front)

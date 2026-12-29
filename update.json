@@ -1,18 +1,23 @@
 {
-  "version": "1.90",
+  "version": "1.91",
   "date": "2026-12-29",
-  "notes": "优化嵌入运行 EXE/MSI：自动 UAC 提权、选最大窗口嵌入、窗口关闭自动切换新窗口、跟踪子进程并整树清理。",
-  "size": 109196,
-  "sha256": "7b5c537ede1c9ef410231d1ea002a5bc7066448443a27ab6d96f8dff400f891e",
-  "asset": "updates/WinXP-1.89-to-1.90-patch.zip",
+  "notes": "首次启动弹出文件夹选择框选择文件存储位置，存档/XP_Sim/虚拟磁盘统一存到该目录，并记住配置。",
+  "size": 109963,
+  "sha256": "ddb4f68a8519b0174fbed0557944eb0771f59fe0c998f5a798f9c025a0d3ac4c",
+  "asset": "updates/WinXP-1.90-to-1.91-patch.zip",
   "urls": [
-    "https://cdn.jsdelivr.net/gh/aohu20/winxp@main/updates/WinXP-1.89-to-1.90-patch.zip",
-    "https://raw.githubusercontent.com/aohu20/winxp/main/updates/WinXP-1.89-to-1.90-patch.zip",
-    "https://ghfast.top/https://raw.githubusercontent.com/aohu20/winxp/main/updates/WinXP-1.89-to-1.90-patch.zip"
+    "https://cdn.jsdelivr.net/gh/aohu20/winxp@main/updates/WinXP-1.90-to-1.91-patch.zip",
+    "https://raw.githubusercontent.com/aohu20/winxp/main/updates/WinXP-1.90-to-1.91-patch.zip",
+    "https://ghfast.top/https://raw.githubusercontent.com/aohu20/winxp/main/updates/WinXP-1.90-to-1.91-patch.zip"
   ],
-  "full_asset": "WinXP-1.90.zip",
-  "full_size": 188057957,
+  "full_asset": "WinXP-1.91.zip",
+  "full_size": 188058844,
   "history": [
+    {
+      "version": "1.90",
+      "date": "2026-12-29",
+      "notes": "优化嵌入运行 EXE/MSI：自动 UAC 提权、选最大窗口嵌入、窗口关闭自动切换新窗口、跟踪子进程并整树清理。"
+    },
     {
       "version": "1.89",
       "date": "2026-12-29",
