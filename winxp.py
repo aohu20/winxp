@@ -21,7 +21,7 @@ import urllib.request
 from html.parser import HTMLParser
 from tkinter import font as tkfont
 
-VERSION = "1.88"
+VERSION = "1.89"
 TASKBAR_H = 30
 
 # ---------------------------------------------------------------- real XP assets
@@ -1451,6 +1451,7 @@ class Taskbar:
         self.clock_id = None
         self._tick_id = None
         self.c.bind("<Button-1>", self._click)
+        self.c.bind("<Button-3>", self._right)
         self.c.bind("<Motion>", self._motion)
         self.c.bind("<Leave>", self._leave)
         self.draw_static()
@@ -1536,6 +1537,21 @@ class Taskbar:
             label = truncate(w.title, tf, bw - 32)
             c.create_text(bx + 27, (y0 + y1) // 2, text=label, anchor="w", fill="#FFFFFF", font=tf,
                           tags=("taskbtn",))
+
+    def _right(self, e):
+        app = self.app
+        rx = e.x_root - app.root.winfo_rootx()
+        ry = e.y_root - app.root.winfo_rooty()
+        app.close_all_menus()
+        app.hide_popup()
+        app.show_menu([
+            dict(label="层叠窗口", cmd=app.cascade_windows),
+            dict(label="最小化所有窗口", cmd=app.minimize_all_windows),
+            dict(label="显示桌面", cmd=app.show_desktop),
+            dict(sep=True),
+            dict(label="任务管理器", icon="cmd", cmd=lambda: app.open_app("cmd")),
+            dict(label="属性", icon="display", cmd=lambda: app.open_app("display")),
+        ], rx, ry)
 
     def _click(self, e):
         x, y = e.x, e.y
@@ -2409,9 +2425,41 @@ def build_notepad(win, opts):
             st["dirty"] = True
             text.edit_modified(False)
 
+    def text_right(e):
+        rx = e.x_root - app.root.winfo_rootx()
+        ry = e.y_root - app.root.winfo_rooty()
+
+        def cut():
+            try:
+                text.event_generate("<<Cut>>")
+            except Exception:
+                pass
+
+        def copy():
+            try:
+                text.event_generate("<<Copy>>")
+            except Exception:
+                pass
+
+        def paste():
+            try:
+                text.event_generate("<<Paste>>")
+            except Exception:
+                pass
+
+        app.show_menu([
+            dict(label="剪切", shortcut="Ctrl+X", cmd=cut),
+            dict(label="复制", shortcut="Ctrl+C", cmd=copy),
+            dict(label="粘贴", shortcut="Ctrl+V", cmd=paste),
+            dict(sep=True),
+            dict(label="全选", shortcut="Ctrl+A", cmd=lambda: text.tag_add("sel", "1.0", "end")),
+            dict(label="删除", shortcut="Del", cmd=lambda: text.delete("insert", "insert +1c")),
+        ], rx, ry)
+
     text.bind("<<Modified>>", on_mod)
     text.bind("<KeyRelease>", cursor_pos)
     text.bind("<ButtonRelease-1>", cursor_pos)
+    text.bind("<Button-3>", text_right)
 
     def load_into(t, path):
         text.delete("1.0", "end")
@@ -3973,7 +4021,7 @@ def build_explorer(win, opts):
                         fsz = int(f.get("size") or 0)
                         items.append(dict(type="item", label=f["name"], icon="dl",
                                           detail="%s  %.2f MB" % (f["name"], fsz / 1048576.0),
-                                          action=lambda ff=f: app.open_dl_file(ff)))
+                                          dl=f, action=lambda ff=f: app.open_dl_file(ff)))
             except Exception:
                 pass
             if not items:
@@ -4196,8 +4244,49 @@ def build_explorer(win, opts):
         it = hit_item(e.x, e.y)
         lc.configure(cursor="hand2" if it else "")
 
+    def on_lc_right(e):
+        it = hit_item(e.x, e.y)
+        rx = e.x_root - app.root.winfo_rootx()
+        ry = e.y_root - app.root.winfo_rooty()
+        if it:
+            st["sel"] = it
+            draw_list()
+            its = []
+            if it.get("open_view") or it.get("action"):
+                its.append(dict(label="打开", cmd=lambda: open_item(it)))
+            ff = it.get("dl")
+            if ff is not None:
+                if its:
+                    its.append(dict(sep=True))
+                its.append(dict(label="在模拟系统内运行", icon="dl", cmd=lambda: app.open_dl_file(ff)))
+
+                def del_dl():
+                    try:
+                        app.dl_files.remove(ff)
+                    except Exception:
+                        pass
+                    app.persist(force=True)
+                    st["sel"] = None
+                    navigate(st["view"], push=False)
+
+                its.append(dict(label="删除", cmd=del_dl))
+            if its:
+                its.append(dict(sep=True))
+            its.append(dict(label="属性", cmd=lambda: app.msgbox(it["label"] + " 属性", it.get("detail") or it["label"], "info")))
+            app.show_menu(its, rx, ry)
+        else:
+            st["sel"] = None
+            draw_list()
+            app.show_menu([
+                dict(label="刷新", cmd=lambda: navigate(st["view"], push=False)),
+                dict(label="查看", sub=[dict(label="大图标", checked=True, cmd=lambda: None)]),
+                dict(sep=True),
+                dict(label="属性", icon="display", cmd=lambda: app.open_app("display")),
+            ], rx, ry)
+
     lc.bind("<Button-1>", on_lc_click)
     lc.bind("<Double-Button-1>", on_lc_dbl)
+    lc.bind("<Button-3>", on_lc_right)
     lc.bind("<Motion>", on_lc_motion)
     lc.bind("<Configure>", lambda e: draw_list())
 
@@ -8772,6 +8861,27 @@ class XPApp:
         win._set_geo(x, y, w, h)
         win.geo = [x, y, w, h]
         win.normal_geo = [x, y, w, h]
+
+    def minimize_all_windows(self):
+        for w in list(self.mgr.wins):
+            if w.alive and w.state != "min":
+                w.minimize()
+
+    def cascade_windows(self):
+        x, y = 8, 8
+        for w in [w for w in self.mgr.wins if w.alive and w.state != "min"]:
+            if w.state == "max":
+                w.toggle_max()
+            w.state = "normal"
+            nw, nh = w.normal_geo[2], w.normal_geo[3]
+            w._set_geo(x, y, nw, nh)
+            self.mgr.activate(w)
+            x += 26
+            y += 26
+            if x + nw > self.W - 20:
+                x = 8
+            if y + nh > self.H - TASKBAR_H - 10:
+                y = 8
 
     def show_desktop(self):
         if self._sd_saved:
