@@ -23,7 +23,7 @@ import urllib.request
 from html.parser import HTMLParser
 from tkinter import font as tkfont
 
-VERSION = "2.01"
+VERSION = "2.02"
 TASKBAR_H = 30
 
 # ---------------------------------------------------------------- real XP assets
@@ -10000,6 +10000,26 @@ class XPApp:
             return
         self.show_upgrade_assistant(False)
 
+    WIN7_STANDALONE_URL = "https://github.com/aohu20/win7/releases/latest"
+
+    def open_win7_standalone_download(self):
+        import webbrowser
+        try:
+            webbrowser.open(self.WIN7_STANDALONE_URL, new=2)
+        except Exception:
+            pass
+
+    def show_win7_standalone_hint(self, title="Windows 7 升级助手", extra=""):
+        msg = (extra + "\n\n" if extra else "") + (
+            "提示：这里是 Windows XP 模拟器内升级出的模拟 Windows 7 桌面，"
+            "不包含独立版应用商店，更新检查仍走 Windows XP 通道。\n\n"
+            "独立版 Windows 7 模拟器（含应用商店、55 款应用与 10 个 AI 模型）需单独下载运行：\n"
+            + self.WIN7_STANDALONE_URL + "\n\n"
+            "下载完整包解压后运行 Win7/win7.py 即可；点击“下载独立版”会打开下载页。")
+        self.msgbox(title, msg, "info",
+                    buttons=[("下载独立版", "dl", True), ("继续使用", "ok", False)],
+                    on_result=lambda v: self.open_win7_standalone_download() if v == "dl" else None)
+
     def show_win7_assistant_info(self):
         if self.win7:
             if self.save.get("win7_keep") is False:
@@ -10008,9 +10028,8 @@ class XPApp:
                 how = "升级并保留数据"
             else:
                 how = "升级安装"
-            self.msgbox("Windows 7 升级助手",
-                        "当前系统：Windows 7 Ultimate（Build 7601: Service Pack 1）\n安装方式：%s\n占用空间：至少 800 MB\n\n已是最新版本，无需再次升级。\n不升级时的 XP 小更新（若有）已停止接收。" % how,
-                        "info")
+            info = ("当前系统：Windows 7 Ultimate（Build 7601: Service Pack 1）\n安装方式：%s\n占用空间：至少 800 MB" % how)
+            self.show_win7_standalone_hint(extra=info)
         else:
             self.show_upgrade_assistant(True)
 
@@ -10361,7 +10380,7 @@ class XPApp:
         else:
             msg = ("Windows 7 安装完成！\n\n已按你的选择执行全新安装：原桌面文件、文档、图片、音乐、下载、回收站、存档和设置已清空，无法恢复。\n"
                    "系统最低占用空间：800 MB（已满足）。")
-        self.msgbox("Windows 7 安装完成", msg, "info")
+        self.show_win7_standalone_hint(title="Windows 7 安装完成", extra=msg)
 
     # ---- boot splash
     def show_boot(self, then=None, dur=2400, style=None):

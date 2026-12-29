@@ -1,18 +1,23 @@
 {
-  "version": "2.01",
+  "version": "2.02",
   "date": "2026-12-29",
-  "notes": "Windows XP 停止支持倒计时：每次启动都会弹出系统广播，显示“Windows XP 将在 N 日后停止支持”，按 2027-01-10 截止日动态计算；离线也显示，联网时与云端广播合并。",
-  "size": 121695,
-  "sha256": "9bb631a271a0ca63930bacd098701a5833396bea389407e94df3ca29ce47c07b",
-  "asset": "updates/WinXP-2.0-to-2.01-patch.zip",
+  "notes": "XP 内升级到 Windows 7 后，提示当前为模拟 Win7 桌面、不含独立版应用商店，并提供“下载独立版”按钮引导下载独立版 Windows 7 模拟器（含应用商店与 AI 模型）。",
+  "size": 122225,
+  "sha256": "a6f0c3d2dc5babfb6cdff6abc27c98c0038d189b65574fe71d203ffe61c434e4",
+  "asset": "updates/WinXP-2.01-to-2.02-patch.zip",
   "urls": [
-    "https://cdn.jsdelivr.net/gh/aohu20/winxp@main/updates/WinXP-2.0-to-2.01-patch.zip",
-    "https://raw.githubusercontent.com/aohu20/winxp/main/updates/WinXP-2.0-to-2.01-patch.zip",
-    "https://ghfast.top/https://raw.githubusercontent.com/aohu20/winxp/main/updates/WinXP-2.0-to-2.01-patch.zip"
+    "https://cdn.jsdelivr.net/gh/aohu20/winxp@main/updates/WinXP-2.01-to-2.02-patch.zip",
+    "https://raw.githubusercontent.com/aohu20/winxp/main/updates/WinXP-2.01-to-2.02-patch.zip",
+    "https://ghfast.top/https://raw.githubusercontent.com/aohu20/winxp/main/updates/WinXP-2.01-to-2.02-patch.zip"
   ],
-  "full_asset": "WinXP-2.01.zip",
-  "full_size": 194072906,
+  "full_asset": "WinXP-2.02.zip",
+  "full_size": 194073433,
   "history": [
+    {
+      "version": "2.01",
+      "date": "2026-12-29",
+      "notes": "开机系统广播停止支持倒计时：每次启动显示 Windows XP 将在 N 日后停止支持，离线也显示，联网时与云端广播合并。"
+    },
     {
       "version": "2.0",
       "date": "2026-12-29",
