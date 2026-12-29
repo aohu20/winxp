@@ -21,7 +21,7 @@ import urllib.request
 from html.parser import HTMLParser
 from tkinter import font as tkfont
 
-VERSION = "1.87"
+VERSION = "1.88"
 TASKBAR_H = 30
 
 # ---------------------------------------------------------------- real XP assets
@@ -7520,6 +7520,7 @@ WINXP_MANIFESTS = [
     "https://cdn.jsdelivr.net/gh/%s@main/update.json" % WINXP_REPO,
     "https://raw.githubusercontent.com/%s/main/update.json" % WINXP_REPO,
     "https://ghfast.top/https://raw.githubusercontent.com/%s/main/update.json" % WINXP_REPO,
+    "https://api.github.com/repos/%s/contents/update.json?ref=main" % WINXP_REPO,
 ]
 
 WINXP_BROADCASTS = [
@@ -7572,8 +7573,11 @@ def winxp_check_update():
     for u in WINXP_MANIFESTS:
         def work(u=u):
             try:
-                req = urllib.request.Request(u, headers={"User-Agent": IE_UA, "Cache-Control": "no-cache"})
-                with urllib.request.urlopen(req, timeout=6) as r:
+                hdr = {"User-Agent": IE_UA, "Cache-Control": "no-cache", "Accept": "*/*"}
+                if "api.github.com" in u:
+                    hdr["Accept"] = "application/vnd.github.raw"
+                req = urllib.request.Request(u, headers=hdr)
+                with urllib.request.urlopen(req, timeout=10) as r:
                     meta = json.loads(r.read(262144).decode("utf-8", "replace"))
                 if isinstance(meta, dict) and meta.get("version"):
                     q.put((meta, None))
@@ -7847,6 +7851,9 @@ class XPApp:
         self._qt_result = None
         self._upd_result = None
         self._upd_state = None
+        self._upd_checking = False
+        self._upd_check_win = None
+        self._upd_manual = False
         self._save_sig = None
         self._autosave_id = None
         self._resize_job = None
@@ -7950,32 +7957,66 @@ class XPApp:
             pass
 
     # ---- cloud update (GitHub release + update.json)
+    def _show_upd_check_win(self):
+        try:
+            w = getattr(self, "_upd_check_win", None)
+            if w is not None and getattr(w, "alive", False):
+                self.mgr.activate(w)
+                return
+            w = self.mgr.create("upd_chk", "Windows Update", 380, 132, icon="ie", resizable=False)
+            self.center_win(w, 3)
+            tk.Label(w.content, text="\u6b63\u5728\u68c0\u67e5\u4e91\u7aef\u66f4\u65b0\uff0c\u8bf7\u7a0d\u5019...", bg="#ECE9D8", fg="#003399", font=F(10, True)).pack(expand=True)
+            self._upd_check_win = w
+        except Exception:
+            self._upd_check_win = None
+
+    def _close_upd_check_win(self):
+        w = getattr(self, "_upd_check_win", None)
+        self._upd_check_win = None
+        try:
+            if w is not None and getattr(w, "alive", False):
+                w.close()
+        except Exception:
+            pass
+
     def check_update(self, silent=False):
         if self._upd_state is not None:
+            if not silent:
+                self.notify("Windows Update", "\u6b63\u5728\u4e0b\u8f7d\u66f4\u65b0\uff0c\u8bf7\u7a0d\u5019...")
             return
+        if not silent:
+            self._upd_manual = True
+            self._show_upd_check_win()
+        if self._upd_checking:
+            return
+        self._upd_checking = True
         self._upd_result = None
 
         def work():
             self._upd_result = winxp_check_update()
 
         threading.Thread(target=work, daemon=True).start()
-        self.root.after(300, lambda: self._poll_check_update(silent))
+        self.root.after(250, lambda: self._poll_check_update(silent))
 
     def _poll_check_update(self, silent):
         if not self.running:
             return
         if self._upd_result is None:
-            self.root.after(300, lambda: self._poll_check_update(silent))
+            self.root.after(250, lambda: self._poll_check_update(silent))
             return
+        self._upd_checking = False
+        manual = (not silent) or bool(getattr(self, "_upd_manual", False))
+        self._upd_manual = False
         meta, err = self._upd_result
         self._upd_result = None
+        self._close_upd_check_win()
         if not meta:
-            if not silent:
+            if manual:
                 self.msgbox("Windows Update", "\u68c0\u67e5\u66f4\u65b0\u5931\u8d25\uff1a\n" + (err or "\u7f51\u7edc\u4e0d\u53ef\u7528") + "\n\n\u5f53\u524d\u7248\u672c " + VERSION, "error")
             return
         newv = str(meta.get("version") or "")
         if ver_tuple(newv) <= ver_tuple(VERSION):
-            if not silent:
+            if manual:
                 self.msgbox("Windows Update", "\u5f53\u524d\u5df2\u662f\u6700\u65b0\u7248\u672c\uff08%s\uff09\u3002" % VERSION, "info")
             return
         notes = str(meta.get("notes") or "")

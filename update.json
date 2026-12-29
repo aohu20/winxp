@@ -1,18 +1,23 @@
 {
-  "version": "1.87",
+  "version": "1.88",
   "date": "2026-12-29",
-  "notes": "运行对话框支持浏览并运行本机 exe/msi，也支持直接运行模拟系统 C:\\下载 里的 exe，窗口嵌入 XP 窗口内显示。",
-  "size": 106762,
-  "sha256": "2f0d8a08df0e537e6b59803af3a5fc9d07221357386c1e577808150400f461be",
-  "asset": "updates/WinXP-1.86-to-1.87-patch.zip",
+  "notes": "修复 Windows Update 点击无反馈：立即弹检查窗口；新增 GitHub API 更新清单源（4 源并发）；避免静默/手动检查状态互相覆盖。",
+  "size": 107214,
+  "sha256": "b871573c813c6910081e755f598b52d31fc702b53c9cbd2c2883681e1182c5a5",
+  "asset": "updates/WinXP-1.87-to-1.88-patch.zip",
   "urls": [
-    "https://cdn.jsdelivr.net/gh/aohu20/winxp@main/updates/WinXP-1.86-to-1.87-patch.zip",
-    "https://raw.githubusercontent.com/aohu20/winxp/main/updates/WinXP-1.86-to-1.87-patch.zip",
-    "https://ghfast.top/https://raw.githubusercontent.com/aohu20/winxp/main/updates/WinXP-1.86-to-1.87-patch.zip"
+    "https://cdn.jsdelivr.net/gh/aohu20/winxp@main/updates/WinXP-1.87-to-1.88-patch.zip",
+    "https://raw.githubusercontent.com/aohu20/winxp/main/updates/WinXP-1.87-to-1.88-patch.zip",
+    "https://ghfast.top/https://raw.githubusercontent.com/aohu20/winxp/main/updates/WinXP-1.87-to-1.88-patch.zip"
   ],
-  "full_asset": "WinXP-1.87.zip",
-  "full_size": 188054862,
+  "full_asset": "WinXP-1.88.zip",
+  "full_size": 188055533,
   "history": [
+    {
+      "version": "1.87",
+      "date": "2026-12-29",
+      "notes": "运行对话框支持浏览并运行本机 exe/msi，也支持直接运行模拟系统 C:\\下载 里的 exe，窗口嵌入 XP 窗口内显示。"
+    },
     {
       "version": "1.86",
       "date": "2026-12-29",
