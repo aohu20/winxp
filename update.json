@@ -1,19 +1,24 @@
 {
-  "version": "2.05",
+  "version": "2.06",
   "date": "2026-12-30",
-  "notes": "与 Windows 7 独立版同步：默认全屏启动，F10 随时切换全屏/窗口（--windowed 窗口启动）；每隔 30 分钟静默自动检查更新、不弹窗不通知，新版本后台下载暂存并在关机/重启时安装。",
-  "size": 131640,
-  "sha256": "b789d5e62985f532ac1428447f3ac7cd86bf85a903d38c9001d6880d7654ebf7",
-  "asset": "updates/WinXP-2.04-to-2.05-patch.zip",
+  "notes": "启动画面改为先显示、再执行真实加载：启动时立即显示 Windows XP 启动画面，依次加载系统存储、文件系统、窗口管理器、任务栏、桌面图标、开始菜单与启动服务，并显示当前加载阶段与真实进度条；取消固定 2.4 秒最短展示时间，全部加载完成后立即进入桌面。",
+  "size": 131694,
+  "sha256": "ff2428f552fec27c72d7c4902118e3f284fed8025e85edae8b390bd254106971",
+  "asset": "updates/WinXP-2.05-to-2.06-patch.zip",
   "urls": [
-    "https://cdn.jsdelivr.net/gh/aohu20/winxp@main/updates/WinXP-2.04-to-2.05-patch.zip",
-    "https://cdn.jsdelivr.net/gh/aohu20/winxp@v2.05/updates/WinXP-2.04-to-2.05-patch.zip",
-    "https://raw.githubusercontent.com/aohu20/winxp/main/updates/WinXP-2.04-to-2.05-patch.zip",
-    "https://ghfast.top/https://raw.githubusercontent.com/aohu20/winxp/main/updates/WinXP-2.04-to-2.05-patch.zip"
+    "https://cdn.jsdelivr.net/gh/aohu20/winxp@main/updates/WinXP-2.05-to-2.06-patch.zip",
+    "https://cdn.jsdelivr.net/gh/aohu20/winxp@v2.06/updates/WinXP-2.05-to-2.06-patch.zip",
+    "https://raw.githubusercontent.com/aohu20/winxp/main/updates/WinXP-2.05-to-2.06-patch.zip",
+    "https://ghfast.top/https://raw.githubusercontent.com/aohu20/winxp/main/updates/WinXP-2.05-to-2.06-patch.zip"
   ],
   "full_asset": "WinXP-2.02.zip",
   "full_size": 194073433,
   "history": [
+    {
+      "version": "2.05",
+      "date": "2026-12-30",
+      "notes": "与 Windows 7 独立版同步：默认全屏启动，F10 随时切换全屏/窗口（--windowed 窗口启动）；每隔 30 分钟静默自动检查更新、不弹窗不通知，新版本后台下载暂存并在关机/重启时安装。"
+    },
     {
       "version": "2.04",
       "date": "2026-12-30",
