@@ -1,19 +1,24 @@
 {
-  "version": "2.06",
+  "version": "2.07",
   "date": "2026-12-30",
-  "notes": "启动画面改为先显示、再执行真实加载：启动时立即显示 Windows XP 启动画面，依次加载系统存储、文件系统、窗口管理器、任务栏、桌面图标、开始菜单与启动服务，并显示当前加载阶段与真实进度条；取消固定 2.4 秒最短展示时间，全部加载完成后立即进入桌面。",
-  "size": 131694,
-  "sha256": "ff2428f552fec27c72d7c4902118e3f284fed8025e85edae8b390bd254106971",
-  "asset": "updates/WinXP-2.05-to-2.06-patch.zip",
+  "notes": "下载源选择改为“最新且最快优先”：更新清单与广播并发请求全部镜像，版本最新优先、同版本选延迟最低的源；系统更新补丁多镜像并行测速下载，大小与 SHA256 校验通过才采用，旧缓存源自动淘汰；Windows 7 独立版 ZIP 下载先测速选择最快源并支持失败回退。",
+  "size": 133031,
+  "sha256": "61160508a769fc24c85dbf3282aa1b442e2fa43191ac1073ec9a611e020b08d0",
+  "asset": "updates/WinXP-2.06-to-2.07-patch.zip",
   "urls": [
-    "https://cdn.jsdelivr.net/gh/aohu20/winxp@main/updates/WinXP-2.05-to-2.06-patch.zip",
-    "https://cdn.jsdelivr.net/gh/aohu20/winxp@v2.06/updates/WinXP-2.05-to-2.06-patch.zip",
-    "https://raw.githubusercontent.com/aohu20/winxp/main/updates/WinXP-2.05-to-2.06-patch.zip",
-    "https://ghfast.top/https://raw.githubusercontent.com/aohu20/winxp/main/updates/WinXP-2.05-to-2.06-patch.zip"
+    "https://cdn.jsdelivr.net/gh/aohu20/winxp@v2.07/updates/WinXP-2.06-to-2.07-patch.zip",
+    "https://cdn.jsdelivr.net/gh/aohu20/winxp@main/updates/WinXP-2.06-to-2.07-patch.zip",
+    "https://raw.githubusercontent.com/aohu20/winxp/main/updates/WinXP-2.06-to-2.07-patch.zip",
+    "https://ghfast.top/https://raw.githubusercontent.com/aohu20/winxp/main/updates/WinXP-2.06-to-2.07-patch.zip"
   ],
   "full_asset": "WinXP-2.02.zip",
   "full_size": 194073433,
   "history": [
+    {
+      "version": "2.06",
+      "date": "2026-12-30",
+      "notes": "启动画面改为先显示、再执行真实加载：启动时立即显示 Windows XP 启动画面，依次加载系统存储、文件系统、窗口管理器、任务栏、桌面图标、开始菜单与启动服务，并显示当前加载阶段与真实进度条；取消固定 2.4 秒最短展示时间，全部加载完成后立即进入桌面。"
+    },
     {
       "version": "2.05",
       "date": "2026-12-30",

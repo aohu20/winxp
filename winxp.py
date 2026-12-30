@@ -24,7 +24,7 @@ import urllib.request
 from html.parser import HTMLParser
 from tkinter import font as tkfont
 
-VERSION = "2.06"
+VERSION = "2.07"
 TASKBAR_H = 30
 
 # ---------------------------------------------------------------- real XP assets
@@ -8318,24 +8318,32 @@ def winxp_fetch_broadcast():
     for u in WINXP_BROADCASTS:
         def work(u=u):
             try:
-                req = urllib.request.Request(u, headers={"User-Agent": IE_UA, "Cache-Control": "no-cache"})
+                uu = u
+                if "cdn.jsdelivr.net" in uu:
+                    uu = uu + "?v=%d" % int(time.time() // 60)
+                req = urllib.request.Request(uu, headers={"User-Agent": IE_UA, "Cache-Control": "no-cache"})
                 with urllib.request.urlopen(req, timeout=5) as r:
                     raw = r.read(16384).decode("utf-8", "replace").strip()
-                q.put(raw if raw else None)
+                vm = ver_tuple(re.search(r"[Vv](\d+\.\d+(?:\.\d+)?)", raw).group(1)) if (raw and re.search(r"[Vv](\d+\.\d+(?:\.\d+)?)", raw)) else (0, 0, 0, 0)
+                q.put((vm, raw) if raw else None)
             except Exception:
                 q.put(None)
         threading.Thread(target=work, daemon=True).start()
+    cand = []
     deadline = time.time() + 6
     for _ in range(len(WINXP_BROADCASTS)):
         rem = deadline - time.time()
         if rem <= 0:
             break
         try:
-            txt = q.get(timeout=rem)
+            item = q.get(timeout=rem)
         except queue.Empty:
             break
-        if txt:
-            return txt[:600]
+        if item:
+            cand.append(item)
+    if cand:
+        cand.sort(key=lambda x: x[0], reverse=True)
+        return cand[0][1][:600]
     return None
 
 
@@ -8349,41 +8357,89 @@ def ver_tuple(v):
     return tuple(out)
 
 
+def winxp_probe_fast_urls(urls, timeout=4.0):
+    import queue
+    urls = [u for u in urls if isinstance(u, str) and u.startswith("http")]
+    if len(urls) <= 1:
+        return urls
+    q = queue.Queue()
+
+    def work(i, u):
+        t0 = time.time()
+        try:
+            rq = urllib.request.Request(u, headers={"User-Agent": IE_UA, "Accept": "*/*", "Range": "bytes=0-65535"})
+            with urllib.request.urlopen(rq, timeout=timeout) as r:
+                r.read(65536)
+            q.put((time.time() - t0, i, True))
+        except Exception:
+            q.put((9e9, i, False))
+
+    for i, u in enumerate(urls):
+        threading.Thread(target=work, args=(i, u), daemon=True).start()
+    ok = []
+    end = time.time() + timeout + 0.4
+    while time.time() < end and len(ok) < len(urls):
+        left = end - time.time()
+        if left <= 0:
+            break
+        try:
+            cost, i, good = q.get(timeout=left)
+        except Exception:
+            break
+        if good:
+            ok.append((cost, i))
+    if not ok:
+        return urls
+    ok.sort()
+    seen = set(i for _, i in ok)
+    return [urls[i] for _, i in ok] + [u for i, u in enumerate(urls) if i not in seen]
+
+
 def winxp_check_update():
     import queue
     q = queue.Queue()
+    n = len(WINXP_MANIFESTS)
+
+    def work(u):
+        t0 = time.time()
+        try:
+            uu = u
+            if "cdn.jsdelivr.net" in uu:
+                uu = uu + "?v=%d" % int(time.time() // 60)
+            hdr = {"User-Agent": IE_UA, "Cache-Control": "no-cache", "Accept": "*/*"}
+            if "api.github.com" in uu:
+                hdr["Accept"] = "application/vnd.github.raw"
+            req = urllib.request.Request(uu, headers=hdr)
+            with urllib.request.urlopen(req, timeout=8) as r:
+                meta = json.loads(r.read(262144).decode("utf-8", "replace"))
+            if isinstance(meta, dict) and meta.get("version"):
+                q.put((meta, None, time.time() - t0))
+            else:
+                q.put((None, "更新清单格式错误", time.time() - t0))
+        except Exception as exc:
+            q.put((None, str(exc) or exc.__class__.__name__, time.time() - t0))
+
     for u in WINXP_MANIFESTS:
-        def work(u=u):
-            try:
-                hdr = {"User-Agent": IE_UA, "Cache-Control": "no-cache", "Accept": "*/*"}
-                if "api.github.com" in u:
-                    hdr["Accept"] = "application/vnd.github.raw"
-                req = urllib.request.Request(u, headers=hdr)
-                with urllib.request.urlopen(req, timeout=10) as r:
-                    meta = json.loads(r.read(262144).decode("utf-8", "replace"))
-                if isinstance(meta, dict) and meta.get("version"):
-                    q.put((meta, None))
-                else:
-                    q.put((None, "\u66f4\u65b0\u6e05\u5355\u683c\u5f0f\u9519\u8bef"))
-            except Exception as exc:
-                q.put((None, str(exc) or exc.__class__.__name__))
-        threading.Thread(target=work, daemon=True).start()
+        threading.Thread(target=work, args=(u,), daemon=True).start()
     best = None
-    last = "\u7f51\u7edc\u4e0d\u53ef\u7528"
-    deadline = time.time() + 35
-    for _ in range(len(WINXP_MANIFESTS)):
+    best_cost = 9e9
+    last = "网络不可用"
+    deadline = time.time() + 10
+    for _ in range(n):
         rem = deadline - time.time()
         if rem <= 0:
             break
         try:
-            meta, err = q.get(timeout=rem)
+            meta, err, cost = q.get(timeout=rem)
         except queue.Empty:
             break
         if meta:
-            if best is None or ver_tuple(meta.get("version")) > ver_tuple(best.get("version")):
-                best = meta
-            if ver_tuple(best.get("version")) > ver_tuple(VERSION):
-                return best, None
+            if best is None:
+                best, best_cost = meta, cost
+            else:
+                vm, vb = ver_tuple(meta.get("version")), ver_tuple(best.get("version"))
+                if vm > vb or (vm == vb and cost < best_cost):
+                    best, best_cost = meta, cost
         elif err:
             last = err
     if best:
@@ -8402,6 +8458,9 @@ def winxp_update_urls(meta):
         add(u)
     urls.sort(key=lambda x: (0 if "jsdelivr" in x else (1 if "raw.githubusercontent" in x else 2)))
     asset = str(meta.get("asset") or "").strip().lstrip("/")
+    ver = str(meta.get("version") or "").strip()
+    if asset and "/" in asset and ver and re.match(r"^[0-9A-Za-z._-]+$", ver):
+        add("https://cdn.jsdelivr.net/gh/%s@v%s/%s" % (WINXP_REPO, ver, urllib.parse.quote(asset)))
     if asset:
         if "/" in asset:
             enc = urllib.parse.quote(asset)
@@ -9112,68 +9171,98 @@ class XPApp:
             urls = winxp_update_urls(meta)
             q = queue.Queue()
             prog = {}
+            lock = threading.Lock()
+            cancel = threading.Event()
+            want = int(meta.get("size") or 0)
+            sha_want = str(meta.get("sha256") or "").strip().lower()
+            if not urls:
+                state["err"] = "没有可用下载地址"
+                state["done"] = True
+                return
 
             def attempt(idx, u):
+                zp = os.path.join(tmpd, "update_%d.zip" % idx)
                 try:
-                    req = urllib.request.Request(u, headers={"User-Agent": IE_UA, "Accept": "*/*"})
-                    with urllib.request.urlopen(req, timeout=15) as r:
-                        total = int(r.headers.get("Content-Length") or 0)
+                    req = urllib.request.Request(u, headers={"User-Agent": IE_UA, "Accept": "*/*", "Cache-Control": "no-cache"})
+                    with urllib.request.urlopen(req, timeout=12) as r:
+                        total = int(r.headers.get("Content-Length") or 0) or want
+                        if want and total and total != want:
+                            raise RuntimeError("文件大小不符")
                         got = 0
-                        zp = os.path.join(tmpd, "update_%d.zip" % idx)
                         with open(zp, "wb") as fh:
                             while True:
+                                if cancel.is_set():
+                                    fh.close()
+                                    try:
+                                        os.remove(zp)
+                                    except Exception:
+                                        pass
+                                    return
                                 chunk = r.read(262144)
                                 if not chunk:
                                     break
                                 fh.write(chunk)
                                 got += len(chunk)
-                                prog[idx] = got
-                                state["pct"] = int(got * 90 / total) if total else 0
-                                state["msg"] = "\u6b63\u5728\u4e0b\u8f7d %s  %.2f / %.2f MB" % (
-                                    os.path.basename(u.split("?")[0])[:30], got / 1048576.0, (total or got) / 1048576.0)
+                                with lock:
+                                    prog[idx] = got
+                                    mx = max(prog.values()) if prog else got
+                                    state["pct"] = min(90, int(mx * 90 / (total or got or 1)))
+                                    state["msg"] = "并行测速下载中：%s  %.2f / %.2f MB" % (
+                                        os.path.basename(u.split("?")[0])[:28], mx / 1048576.0, (total or got) / 1048576.0)
                     if got < 1024:
-                        raise RuntimeError("\u4e0b\u8f7d\u5185\u5bb9\u4e3a\u7a7a")
+                        raise RuntimeError("下载内容为空")
+                    if want and got != want:
+                        raise RuntimeError("文件大小不符")
+                    if sha_want:
+                        hh = hashlib.sha256()
+                        with open(zp, "rb") as fh:
+                            for blk in iter(lambda: fh.read(1048576), b""):
+                                hh.update(blk)
+                        if hh.hexdigest().lower() != sha_want:
+                            raise RuntimeError("sha256 校验失败（旧缓存源）")
+                    if cancel.is_set():
+                        try:
+                            os.remove(zp)
+                        except Exception:
+                            pass
+                        return
                     q.put((idx, zp, None))
                 except Exception as exc:
+                    try:
+                        if os.path.isfile(zp):
+                            os.remove(zp)
+                    except Exception:
+                        pass
                     q.put((idx, None, str(exc) or exc.__class__.__name__))
 
-            zpath = None
-            err = "\u6ca1\u6709\u53ef\u7528\u7684\u4e0b\u8f7d\u5730\u5740"
-            total_n = len(urls)
             for idx, u in enumerate(urls):
-                host = urllib.parse.urlparse(u).netloc or u[:40]
-                state["msg"] = "\u6b63\u5728\u8fde\u63a5\u4e0b\u8f7d\u6e90 %d/%d\uff1a%s ..." % (idx + 1, total_n, host)
-                state["pct"] = 0
-                t = threading.Thread(target=attempt, args=(idx, u), daemon=True)
-                t.start()
-                deadline = time.time() + 25
-                last_p = 0
-                res = None
-                while time.time() < deadline:
-                    if prog.get(idx, 0) > last_p:
-                        last_p = prog.get(idx, 0)
-                        deadline = time.time() + 25
-                    try:
-                        r2 = q.get(timeout=0.3)
-                    except queue.Empty:
-                        if not t.is_alive():
-                            break
-                        continue
-                    if r2[0] != idx:
-                        continue
-                    res = r2
-                    break
-                if res is None:
-                    err = "\u8fde\u63a5 %s \u8d85\u65f6" % host
-                    state["msg"] = "\u6e90 %s \u8d85\u65f6\uff0c\u5207\u6362\u4e0b\u4e00\u4e2a..." % host
+                state["msg"] = "正在并行检测下载源：%s ..." % (urllib.parse.urlparse(u).netloc or "镜像")
+                threading.Thread(target=attempt, args=(idx, u), daemon=True).start()
+            zpath = None
+            err = "没有可用的下载地址"
+            left = len(urls)
+            last_t = time.time()
+            last_max = 0
+            while left > 0:
+                try:
+                    r2 = q.get(timeout=0.25)
+                except queue.Empty:
+                    mx = max(prog.values()) if prog else 0
+                    if mx > last_max:
+                        last_max = mx
+                        last_t = time.time()
+                    if time.time() - last_t > 45:
+                        err = "下载超时"
+                        break
                     continue
-                _, zp, e2 = res
+                left -= 1
+                _, zp, e2 = r2
                 if zp:
                     zpath = zp
-                    err = None
+                    cancel.set()
                     break
                 err = e2
-                state["msg"] = "\u6e90 %s \u5931\u8d25\uff0c\u5207\u6362\u4e0b\u4e00\u4e2a..." % host
+            cancel.set()
             if zpath is None:
                 state["err"] = err
                 state["done"] = True
@@ -10662,7 +10751,7 @@ class XPApp:
         def worker():
             ok = False
             last = "未知错误"
-            for i, u in enumerate(self.WIN7_STANDALONE_ZIPS):
+            for i, u in enumerate(winxp_probe_fast_urls(self.WIN7_STANDALONE_ZIPS, 4.0)):
                 try:
                     req = urllib.request.Request(u, headers={"User-Agent": IE_UA, "Accept": "*/*"})
                     with urllib.request.urlopen(req, timeout=30) as r, open(zip_path, "wb") as f:
