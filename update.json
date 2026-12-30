@@ -1,19 +1,24 @@
 {
-  "version": "2.07",
+  "version": "2.08",
   "date": "2026-12-30",
-  "notes": "下载源选择改为“最新且最快优先”：更新清单与广播并发请求全部镜像，版本最新优先、同版本选延迟最低的源；系统更新补丁多镜像并行测速下载，大小与 SHA256 校验通过才采用，旧缓存源自动淘汰；Windows 7 独立版 ZIP 下载先测速选择最快源并支持失败回退。",
-  "size": 133031,
-  "sha256": "61160508a769fc24c85dbf3282aa1b442e2fa43191ac1073ec9a611e020b08d0",
-  "asset": "updates/WinXP-2.06-to-2.07-patch.zip",
+  "notes": "修复自动更新并行下载时已取消线程仍回写进度导致进度条倒退的问题；修复无可用下载地址、下载失败、更新包解压完成后临时目录 winxp_upd_* 未清理的问题。",
+  "size": 133221,
+  "sha256": "e92b5e815717abac9c271e12bb06de14d5eaafab304cf255308586288b6b6aed",
+  "asset": "updates/WinXP-2.07-to-2.08-patch.zip",
   "urls": [
-    "https://cdn.jsdelivr.net/gh/aohu20/winxp@v2.07/updates/WinXP-2.06-to-2.07-patch.zip",
-    "https://cdn.jsdelivr.net/gh/aohu20/winxp@main/updates/WinXP-2.06-to-2.07-patch.zip",
-    "https://raw.githubusercontent.com/aohu20/winxp/main/updates/WinXP-2.06-to-2.07-patch.zip",
-    "https://ghfast.top/https://raw.githubusercontent.com/aohu20/winxp/main/updates/WinXP-2.06-to-2.07-patch.zip"
+    "https://cdn.jsdelivr.net/gh/aohu20/winxp@v2.08/updates/WinXP-2.07-to-2.08-patch.zip",
+    "https://cdn.jsdelivr.net/gh/aohu20/winxp@main/updates/WinXP-2.07-to-2.08-patch.zip",
+    "https://raw.githubusercontent.com/aohu20/winxp/main/updates/WinXP-2.07-to-2.08-patch.zip",
+    "https://ghfast.top/https://raw.githubusercontent.com/aohu20/winxp/main/updates/WinXP-2.07-to-2.08-patch.zip"
   ],
   "full_asset": "WinXP-2.02.zip",
   "full_size": 194073433,
   "history": [
+    {
+      "version": "2.07",
+      "date": "2026-12-30",
+      "notes": "下载源选择改为“最新且最快优先”：更新清单与广播并发请求全部镜像，版本最新优先、同版本选延迟最低的源；系统更新补丁多镜像并行测速下载，大小与 SHA256 校验通过才采用，旧缓存源自动淘汰；Windows 7 独立版 ZIP 下载先测速选择最快源并支持失败回退。"
+    },
     {
       "version": "2.06",
       "date": "2026-12-30",

@@ -24,7 +24,7 @@ import urllib.request
 from html.parser import HTMLParser
 from tkinter import font as tkfont
 
-VERSION = "2.07"
+VERSION = "2.08"
 TASKBAR_H = 30
 
 # ---------------------------------------------------------------- real XP assets
@@ -9176,6 +9176,7 @@ class XPApp:
             want = int(meta.get("size") or 0)
             sha_want = str(meta.get("sha256") or "").strip().lower()
             if not urls:
+                shutil.rmtree(tmpd, ignore_errors=True)
                 state["err"] = "没有可用下载地址"
                 state["done"] = True
                 return
@@ -9203,7 +9204,11 @@ class XPApp:
                                     break
                                 fh.write(chunk)
                                 got += len(chunk)
+                                if cancel.is_set() or state.get("done"):
+                                    continue
                                 with lock:
+                                    if cancel.is_set() or state.get("done"):
+                                        continue
                                     prog[idx] = got
                                     mx = max(prog.values()) if prog else got
                                     state["pct"] = min(90, int(mx * 90 / (total or got or 1)))
@@ -9264,6 +9269,7 @@ class XPApp:
                 err = e2
             cancel.set()
             if zpath is None:
+                shutil.rmtree(tmpd, ignore_errors=True)
                 state["err"] = err
                 state["done"] = True
                 return
@@ -9309,6 +9315,8 @@ class XPApp:
             except Exception as exc:
                 state["err"] = str(exc) or exc.__class__.__name__
                 state["done"] = True
+            finally:
+                shutil.rmtree(tmpd, ignore_errors=True)
 
         threading.Thread(target=work, daemon=True).start()
 
