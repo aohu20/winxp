@@ -1,19 +1,24 @@
 {
-  "version": "2.04",
+  "version": "2.05",
   "date": "2026-12-30",
-  "notes": "Windows 7 升级助手改为“Windows 7 独立版 直升助手”：已有独立版时直接启动并迁移 XP 桌面/文档/图片/音乐/下载/设置；未安装时自动下载完整独立版（约116MB）解压到「Win7独立版」后启动，可选保留数据或全新安装（不导入数据、原 XP 数据保留）。",
-  "size": 130699,
-  "sha256": "0efda561fa9e53813d93bac0f9c59702ce5e717c9cee05b75981130e4a1408bf",
-  "asset": "updates/WinXP-2.03-to-2.04-patch.zip",
+  "notes": "与 Windows 7 独立版同步：默认全屏启动，F10 随时切换全屏/窗口（--windowed 窗口启动）；每隔 30 分钟静默自动检查更新、不弹窗不通知，新版本后台下载暂存并在关机/重启时安装。",
+  "size": 131640,
+  "sha256": "b789d5e62985f532ac1428447f3ac7cd86bf85a903d38c9001d6880d7654ebf7",
+  "asset": "updates/WinXP-2.04-to-2.05-patch.zip",
   "urls": [
-    "https://cdn.jsdelivr.net/gh/aohu20/winxp@main/updates/WinXP-2.03-to-2.04-patch.zip",
-    "https://cdn.jsdelivr.net/gh/aohu20/winxp@v2.04/updates/WinXP-2.03-to-2.04-patch.zip",
-    "https://raw.githubusercontent.com/aohu20/winxp/main/updates/WinXP-2.03-to-2.04-patch.zip",
-    "https://ghfast.top/https://raw.githubusercontent.com/aohu20/winxp/main/updates/WinXP-2.03-to-2.04-patch.zip"
+    "https://cdn.jsdelivr.net/gh/aohu20/winxp@main/updates/WinXP-2.04-to-2.05-patch.zip",
+    "https://cdn.jsdelivr.net/gh/aohu20/winxp@v2.05/updates/WinXP-2.04-to-2.05-patch.zip",
+    "https://raw.githubusercontent.com/aohu20/winxp/main/updates/WinXP-2.04-to-2.05-patch.zip",
+    "https://ghfast.top/https://raw.githubusercontent.com/aohu20/winxp/main/updates/WinXP-2.04-to-2.05-patch.zip"
   ],
   "full_asset": "WinXP-2.02.zip",
   "full_size": 194073433,
   "history": [
+    {
+      "version": "2.04",
+      "date": "2026-12-30",
+      "notes": "Windows 7 升级助手改为“Windows 7 独立版 直升助手”：已有独立版时直接启动并迁移 XP 桌面/文档/图片/音乐/下载/设置；未安装时自动下载完整独立版（约116MB）解压到「Win7独立版」后启动，可选保留数据或全新安装（不导入数据、原 XP 数据保留）。"
+    },
     {
       "version": "2.03",
       "date": "2026-12-29",

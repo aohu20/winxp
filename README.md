@@ -10,17 +10,23 @@
 Windows 下在文件夹内打开终端运行 `python winxp.py`（或 `pythonw winxp.py` 不弹黑框）；想要原来的自绘卡通画风加 `--classic`。命令行方式（在本文件夹内执行）：
 
 ```bash
-python winxp.py                       # 默认以 1024x768 窗口方式启动（不占满全屏），带开机启动画面
+python winxp.py                       # 默认全屏启动（按 F10 可切换全屏/窗口），带开机启动画面
 python winxp.py --size 1280x800       # 指定窗口大小（超出屏幕会自动缩小并居中）
 python winxp.py --fullscreen          # 可选：全屏模式
 python winxp.py --classic             # 可选：使用原来的手绘矢量画风（不加载 assets 素材）
-python winxp.py --windowed            # 兼容旧参数，窗口模式本来就是默认
+python winxp.py --windowed --size 1024x768  # 以 1024x768 窗口方式启动
 python winxp.py --no-splash           # 跳过启动画面
 python winxp.py --shot shots          # 自动演示并批量截图到 shots/ 后退出（需 xvfb 或图形界面）
 python winxp.py --save D:\xp_save.json  # 可选：指定存档文件位置（默认同目录 winxp_save.json）
 ```
 
 要求：Python 3.8+，且自带 tkinter。`winxp.py` 与 `assets/` 目录必须在同一级（整个文件夹一起复制，不要只拿 `winxp.py`；也可用环境变量 `WINXP_ASSETS` 指定素材目录）。Pillow 为可选项：有 Pillow 时真实壁纸/徽标会按窗口尺寸平滑缩放，没有时壁纸按原始分辨率居中显示（其余图标直接使用预生成的 16/24/32/48/64 px PNG，不依赖 Pillow）；画图的“另存为 PNG”也用到 Pillow。Windows 下会自动用 `winsound` 播放 `assets/sounds/*.wav` 音效，其他系统静默跳过。
+
+## V2.05 更新（默认全屏 · F10 切换 · 每 30 分钟静默自动更新）
+
+- 默认以全屏方式启动，按 **F10** 随时切换全屏/窗口模式；需要窗口启动可加 `--windowed`（可配合 `--size`）。
+- 新增每隔 30 分钟自动检查更新：全程静默、不弹窗、不弹通知；发现新版本后后台自动下载校验并暂存，关闭计算机或重新启动时自动安装。手动“Windows Update”仍保留进度窗口与提示。
+- 启动时的首次自动检查同样完全静默；修复默认全屏切回窗口时可能变成 1×1 尺寸的问题。
 
 ## Windows 7 独立版直升（V2.04）
 
@@ -128,7 +134,7 @@ python winxp.py --save D:\xp_save.json  # 可选：指定存档文件位置（�
 - “我的文档 / 桌面 / 图片 / 音乐”映射到 `~/XP_Sim/` 下的真实目录，其余磁盘为内存中的虚拟文件系统。
 - Internet Explorer 地址栏可打开真实网页：Python 标准库 `urllib` 抓取 HTML，内置轻量排版器显示标题、段落、列表、表格、粗斜体、链接与图片，支持滚动、点击链接跳转、前进/后退/刷新（地址栏输入关键词回车会用必应 cn.bing.com 搜索）。不执行 JavaScript，不支持 CSS 布局、视频、Cookie 与登录；抖音（www.douyin.com）这类页面返回的是带反爬脚本的空壳，内置阅读器识别后显示“此网页需要 JavaScript”页，可用“真 IE 内核”（PyQt6-WebEngine/Chromium，随包的 wheels 离线安装）或“用系统浏览器打开”（菜单 工具 → 用系统浏览器打开当前网页）来正常显示和播放；断网或打不开时显示“无法显示网页”错误页。WMP 的播放列表仍为本地演示内容。
 - 音效仅在 Windows 上播放（`winsound`）；Linux / macOS 下自动静默，无任何报错。
-- 默认以 1024×768 窗口启动（不是全屏），可以直接拖动窗口边框拉伸/最大化，桌面壁纸、桌面图标列数、任务栏、已打开窗口（含最大化窗口）会自动随新尺寸重排，最小 800×600。
+- 默认全屏启动，按 F10 可随时切换全屏/窗口；以 `--windowed --size 1024x768` 启动时可直接拖动窗口边框拉伸/最大化，桌面壁纸、桌面图标列数、任务栏、已打开窗口（含最大化窗口）会自动随新尺寸重排，最小 800×600。
 - 真 IE 内核在 Windows 下默认内嵌在 IE 窗口内显示（不再新开独立窗口），只有非 Windows 系统或内嵌启动失败时才回退为独立窗口。
 - 新点开的窗口始终叠放在旧窗口前面：打开应用（开始菜单、桌面图标、快捷启动、窗口内跳转）时会把新窗口提到最上层，并在空闲与 60ms 后再确认一次；启动时主窗口、真 IE 内核窗口也会主动切到前台（Windows 下调用 SetForegroundWindow / 临时置顶），不会藏在已有窗口后面。
 - `shots/` 目录内为 `--shot` 生成的 17 张实际运行截图（已使用真实 XP 素材）。

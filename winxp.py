@@ -24,7 +24,7 @@ import urllib.request
 from html.parser import HTMLParser
 from tkinter import font as tkfont
 
-VERSION = "2.04"
+VERSION = "2.05"
 TASKBAR_H = 30
 
 # ---------------------------------------------------------------- real XP assets
@@ -7111,7 +7111,7 @@ def build_display(win, opts):
     c2.create_text(84, 84, text="%d x %d 像素" % (app.W, app.H), anchor="w", font=F(9), fill="#000000")
     c2.create_text(24, 120, text="颜色质量", anchor="w", font=F(9, True), fill="#000000")
     c2.create_text(84, 144, text="最高 (32 位)", anchor="w", font=F(9), fill="#000000")
-    c2.create_text(24, 190, text="提示：默认以窗口方式运行，可用 --size 1024x768 指定窗口大小；\n使用 --fullscreen 可以全屏方式运行。", anchor="w",
+    c2.create_text(24, 190, text="提示：默认全屏运行，按 F10 可随时切换全屏/窗口模式；\n也可用 --windowed --size 1024x768 以窗口方式启动。", anchor="w",
                    font=F(8), fill="#666666", justify="left")
 
     def ok():
@@ -8633,7 +8633,8 @@ class XPApp:
             w, h = [int(x) for x in str(opts.get("size") or "1024x768").lower().split("x")]
         except Exception:
             w, h = 1024, 768
-        if opts.get("fullscreen"):
+        fullscreen_mode = bool(opts.get("fullscreen")) or ((not opts.get("windowed")) and not opts.get("shot"))
+        if fullscreen_mode:
             self.W = root.winfo_screenwidth()
             self.H = root.winfo_screenheight()
             root.geometry("%dx%d+0+0" % (self.W, self.H))
@@ -8703,6 +8704,14 @@ class XPApp:
         root.bind_all("<ButtonPress-1>", self._global_click, add="+")
         root.bind_all("<Escape>", self._on_escape, add="+")
         root.bind_all("<Control-Escape>", self._on_ctrl_esc, add="+")
+        root.bind_all("<F10>", self._on_f10, add="+")
+        self._fullscreen = bool(fullscreen_mode)
+        self._normal_geo = None
+        if not fullscreen_mode:
+            try:
+                self._normal_geo = root.geometry()
+            except Exception:
+                pass
         self.raise_chrome()
         self._save_sig = self._save_tuple()
         if self.persist_enabled:
@@ -8711,6 +8720,7 @@ class XPApp:
             root.after(900, self._start_auto_libs)
         if self.persist_enabled and not opts.get("no_upd"):
             root.after(3000, lambda: self.check_update(silent=True))
+            root.after(30 * 60 * 1000, self._auto_update_tick)
         if not opts.get("shot"):
             root.after(1200, lambda: self.show_broadcast(winxp_support_notice()))
             if not opts.get("no_upd"):
@@ -8868,7 +8878,17 @@ class XPApp:
             if manual:
                 self.msgbox("Windows Update", "\u5f53\u524d\u5df2\u662f\u6700\u65b0\u7248\u672c\uff08%s\uff09\u3002" % VERSION, "info")
             return
-        notes = str(meta.get("notes") or "")
+        try:
+            pend = winxp_pending_update()
+            if pend and ver_tuple(str(pend.get("version") or "")) >= ver_tuple(newv):
+                if manual:
+                    self.msgbox("Windows Update", "\u65b0\u7248\u672c %s \u5df2\u4e0b\u8f7d\u5e76\u51c6\u5907\u5c31\u7eea\uff0c\u5c06\u5728\u5173\u673a\u6216\u91cd\u542f\u65f6\u81ea\u52a8\u5b89\u88c5\u3002" % newv, "info")
+                return
+        except Exception:
+            pass
+        if silent:
+            self.root.after(500, lambda m=meta: self._start_update(m, silent=True) if self._upd_state is None else None)
+            return
         try:
             mb = float(meta.get("size") or 0) / 1048576.0
         except Exception:
@@ -8972,26 +8992,28 @@ class XPApp:
         except Exception:
             pass
 
-    def _start_update(self, meta):
+    def _start_update(self, meta, silent=False):
         if self._upd_state is not None:
             return
         upd_win = None
-        try:
-            upd_win = self.mgr.create("upd", "Windows Update", 442, 176, icon="ie", resizable=False)
-            parent = upd_win.content
-        except Exception:
-            parent = self.root
-        fr = tk.Frame(parent, bg="#ECE9D8")
-        fr.pack(fill="both", expand=True)
-        tk.Label(fr, text="\u6b63\u5728\u4ece\u4e91\u7aef\u66f4\u65b0 Windows XP \u590d\u523b\u7248", bg="#ECE9D8", fg="#003399", font=F(10, True), anchor="w").place(x=16, y=12)
-        msg_lbl = tk.Label(fr, text="\u51c6\u5907\u4e0b\u8f7d...", bg="#ECE9D8", fg="#222222", font=F(8), anchor="w")
-        msg_lbl.place(x=16, y=44)
-        bar = tk.Canvas(fr, width=400, height=18, bg="#FFFFFF", highlightthickness=1, highlightbackground="#7F9DB9", bd=0)
-        bar.place(x=16, y=70)
-        pct_lbl = tk.Label(fr, text="0%", bg="#ECE9D8", fg="#222222", font=F(8))
-        pct_lbl.place(x=16, y=94)
-        tk.Label(fr, text="\u66f4\u65b0\u5b8c\u6210\u540e\u4f1a\u81ea\u52a8\u91cd\u542f\u7a0b\u5e8f\uff1b\u5b58\u6863 winxp_save.json \u4f1a\u4fdd\u7559\u3002", bg="#ECE9D8", fg="#555555", font=F(8), anchor="w").place(x=16, y=122)
-        state = dict(pct=0, msg="\u51c6\u5907\u4e0b\u8f7d...", err=None, done=False, newv=None)
+        fr = msg_lbl = bar = pct_lbl = None
+        if not silent:
+            try:
+                upd_win = self.mgr.create("upd", "Windows Update", 442, 176, icon="ie", resizable=False)
+                parent = upd_win.content
+            except Exception:
+                parent = self.root
+            fr = tk.Frame(parent, bg="#ECE9D8")
+            fr.pack(fill="both", expand=True)
+            tk.Label(fr, text="\u6b63\u5728\u4ece\u4e91\u7aef\u66f4\u65b0 Windows XP \u590d\u523b\u7248", bg="#ECE9D8", fg="#003399", font=F(10, True), anchor="w").place(x=16, y=12)
+            msg_lbl = tk.Label(fr, text="\u51c6\u5907\u4e0b\u8f7d...", bg="#ECE9D8", fg="#222222", font=F(8), anchor="w")
+            msg_lbl.place(x=16, y=44)
+            bar = tk.Canvas(fr, width=400, height=18, bg="#FFFFFF", highlightthickness=1, highlightbackground="#7F9DB9", bd=0)
+            bar.place(x=16, y=70)
+            pct_lbl = tk.Label(fr, text="0%", bg="#ECE9D8", fg="#222222", font=F(8))
+            pct_lbl.place(x=16, y=94)
+            tk.Label(fr, text="\u66f4\u65b0\u5b8c\u6210\u540e\u4f1a\u81ea\u52a8\u91cd\u542f\u7a0b\u5e8f\uff1b\u5b58\u6863 winxp_save.json \u4f1a\u4fdd\u7559\u3002", bg="#ECE9D8", fg="#555555", font=F(8), anchor="w").place(x=16, y=122)
+        state = dict(pct=0, msg="\u51c6\u5907\u4e0b\u8f7d...", err=None, done=False, newv=None, silent=bool(silent))
         self._upd_state = state
 
         def work():
@@ -9118,18 +9140,19 @@ class XPApp:
         def poll():
             if not self.running or self._upd_state is not state:
                 return
-            try:
-                bar.delete("all")
-                pct = max(0, min(100, int(state.get("pct") or 0)))
-                wpx = int(396 * pct / 100.0)
-                x = 2
-                while x < wpx:
-                    bar.create_rectangle(x, 2, min(wpx, x + 7), 16, fill="#2F7BE0", outline="")
-                    x += 9
-                msg_lbl.configure(text=state.get("msg") or "")
-                pct_lbl.configure(text="%d%%" % pct)
-            except Exception:
-                pass
+            if not state.get("silent"):
+                try:
+                    bar.delete("all")
+                    pct = max(0, min(100, int(state.get("pct") or 0)))
+                    wpx = int(396 * pct / 100.0)
+                    x = 2
+                    while x < wpx:
+                        bar.create_rectangle(x, 2, min(wpx, x + 7), 16, fill="#2F7BE0", outline="")
+                        x += 9
+                    msg_lbl.configure(text=state.get("msg") or "")
+                    pct_lbl.configure(text="%d%%" % pct)
+                except Exception:
+                    pass
             if not state.get("done"):
                 self.root.after(150, poll)
                 return
@@ -9140,11 +9163,15 @@ class XPApp:
             except Exception:
                 pass
             if state.get("err"):
-                self.msgbox("Windows Update", "\u66f4\u65b0\u5931\u8d25\uff1a\n" + str(state.get("err"))[:400] + "\n\n\u5f53\u524d\u7248\u672c %s \u672a\u6539\u52a8\u3002" % VERSION, "error")
+                if not state.get("silent"):
+                    self.msgbox("Windows Update", "\u66f4\u65b0\u5931\u8d25\uff1a\n" + str(state.get("err"))[:400] + "\n\n\u5f53\u524d\u7248\u672c %s \u672a\u6539\u52a8\u3002" % VERSION, "error")
             else:
-                self.msgbox("Windows Update", "\u65b0\u7248\u672c %s \u5df2\u4e0b\u8f7d\u5e76\u51c6\u5907\u5c31\u7eea\u3002\n\n\u66f4\u65b0\u5c06\u5728\u60a8\u5173\u95ed\u8ba1\u7b97\u673a\u6216\u91cd\u65b0\u542f\u52a8 Windows \u65f6\u81ea\u52a8\u5b89\u88c5\uff0c\u73b0\u5728\u8fd0\u884c\u7684\u7a0b\u5e8f\u548c\u5b58\u6863\u4e0d\u53d7\u5f71\u54cd\u3002" % state.get("newv"), "info",
-                            buttons=[("\u7acb\u5373\u91cd\u65b0\u542f\u52a8", True, True), ("\u7a0d\u540e", False, False)],
-                            on_result=lambda r: self.restart_self() if r else None)
+                if state.get("silent"):
+                    self._upd_staged = state.get("newv")
+                else:
+                    self.msgbox("Windows Update", "\u65b0\u7248\u672c %s \u5df2\u4e0b\u8f7d\u5e76\u51c6\u5907\u5c31\u7eea\u3002\n\n\u66f4\u65b0\u5c06\u5728\u60a8\u5173\u95ed\u8ba1\u7b97\u673a\u6216\u91cd\u65b0\u542f\u52a8 Windows \u65f6\u81ea\u52a8\u5b89\u88c5\uff0c\u73b0\u5728\u8fd0\u884c\u7684\u7a0b\u5e8f\u548c\u5b58\u6863\u4e0d\u53d7\u5f71\u54cd\u3002" % state.get("newv"), "info",
+                                buttons=[("\u7acb\u5373\u91cd\u65b0\u542f\u52a8", True, True), ("\u7a0d\u540e", False, False)],
+                                on_result=lambda r: self.restart_self() if r else None)
 
         self.root.after(150, poll)
 
@@ -9587,6 +9614,55 @@ class XPApp:
         win = self.find_win_for(w)
         if win is not None and win.alive and win is not self.mgr.active_win():
             self.mgr.activate(win)
+
+    def _auto_update_tick(self):
+        if not self.running:
+            return
+        try:
+            self.check_update(silent=True)
+        except Exception:
+            pass
+        try:
+            self.root.after(30 * 60 * 1000, self._auto_update_tick)
+        except Exception:
+            pass
+
+    def _on_f10(self, e=None):
+        self.toggle_fullscreen()
+        return "break"
+
+    def toggle_fullscreen(self):
+        try:
+            if not self._fullscreen:
+                try:
+                    self._normal_geo = self.root.geometry()
+                except Exception:
+                    self._normal_geo = None
+                sw, sh = self.root.winfo_screenwidth(), self.root.winfo_screenheight()
+                self._fullscreen = True
+                try:
+                    self.root.attributes("-fullscreen", True)
+                except Exception:
+                    pass
+                self.root.geometry("%dx%d+0+0" % (sw, sh))
+                self._resize_to = (sw, sh)
+                self._apply_resize()
+            else:
+                self._fullscreen = False
+                try:
+                    self.root.attributes("-fullscreen", False)
+                except Exception:
+                    pass
+                geo = self._normal_geo or "%dx%d+40+40" % (min(1024, self.root.winfo_screenwidth() - 40), min(768, self.root.winfo_screenheight() - 90))
+                self.root.geometry(geo)
+                self.root.update_idletasks()
+                w, h = self.root.winfo_width(), self.root.winfo_height()
+                if w > 200 and h > 150:
+                    self._resize_to = (w, h)
+                    self._apply_resize()
+        except Exception:
+            pass
+        return "break"
 
     def _on_escape(self, e):
         if self._upgrade_c is not None:
@@ -11118,8 +11194,8 @@ def main():
     import argparse
     global FORCE_DRAWN
     ap = argparse.ArgumentParser(description="Windows XP Desktop Simulator (pure tkinter, standard library only)")
-    ap.add_argument("--fullscreen", action="store_true", help="run fullscreen (default is a normal window)")
-    ap.add_argument("--windowed", action="store_true", help="kept for compatibility; window mode is the default")
+    ap.add_argument("--fullscreen", action="store_true", help="run fullscreen (default)")
+    ap.add_argument("--windowed", action="store_true", help="run in a normal window instead of fullscreen")
     ap.add_argument("--size", default="1024x768", help="window size, e.g. 1024x768 or 1280x800")
     ap.add_argument("--classic", action="store_true", help="original hand-drawn art style instead of the real XP artwork")
     ap.add_argument("--no-splash", action="store_true", help="skip the boot splash screen")
