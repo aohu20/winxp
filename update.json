@@ -1,19 +1,24 @@
 {
-  "version": "2.03",
-  "date": "2026-12-29",
-  "notes": "所有额外库（PyQt6/WebEngine、wxPython 3.8-3.13、unicorn）放入 wheels 文件夹；每次启动自动检测当前 Python，缺少的库自动离线安装，失败才回退在线源。",
-  "size": 94640079,
-  "sha256": "97991b1f25f2f3acda6e33ef0a4562a0b4efbef652264145d03fb38ee9a2197d",
-  "asset": "updates/WinXP-2.02-to-2.03-patch.zip",
+  "version": "2.04",
+  "date": "2026-12-30",
+  "notes": "Windows 7 升级助手改为“Windows 7 独立版 直升助手”：已有独立版时直接启动并迁移 XP 桌面/文档/图片/音乐/下载/设置；未安装时自动下载完整独立版（约116MB）解压到「Win7独立版」后启动，可选保留数据或全新安装（不导入数据、原 XP 数据保留）。",
+  "size": 130699,
+  "sha256": "0efda561fa9e53813d93bac0f9c59702ce5e717c9cee05b75981130e4a1408bf",
+  "asset": "updates/WinXP-2.03-to-2.04-patch.zip",
   "urls": [
-    "https://cdn.jsdelivr.net/gh/aohu20/winxp@main/updates/WinXP-2.02-to-2.03-patch.zip",
-    "https://cdn.jsdelivr.net/gh/aohu20/winxp@v2.03/updates/WinXP-2.02-to-2.03-patch.zip",
-    "https://raw.githubusercontent.com/aohu20/winxp/main/updates/WinXP-2.02-to-2.03-patch.zip",
-    "https://ghfast.top/https://raw.githubusercontent.com/aohu20/winxp/main/updates/WinXP-2.02-to-2.03-patch.zip"
+    "https://cdn.jsdelivr.net/gh/aohu20/winxp@main/updates/WinXP-2.03-to-2.04-patch.zip",
+    "https://cdn.jsdelivr.net/gh/aohu20/winxp@v2.04/updates/WinXP-2.03-to-2.04-patch.zip",
+    "https://raw.githubusercontent.com/aohu20/winxp/main/updates/WinXP-2.03-to-2.04-patch.zip",
+    "https://ghfast.top/https://raw.githubusercontent.com/aohu20/winxp/main/updates/WinXP-2.03-to-2.04-patch.zip"
   ],
   "full_asset": "WinXP-2.02.zip",
   "full_size": 194073433,
   "history": [
+    {
+      "version": "2.03",
+      "date": "2026-12-29",
+      "notes": "所有额外库（PyQt6/WebEngine、wxPython 3.8-3.13、unicorn）放入 wheels 文件夹；每次启动自动检测当前 Python，缺少的库自动离线安装，失败才回退在线源。"
+    },
     {
       "version": "2.02",
       "date": "2026-12-29",

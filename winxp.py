@@ -8,6 +8,7 @@ import io
 import json
 import math
 import os
+import queue
 import random
 import re
 import shutil
@@ -23,7 +24,7 @@ import urllib.request
 from html.parser import HTMLParser
 from tkinter import font as tkfont
 
-VERSION = "2.03"
+VERSION = "2.04"
 TASKBAR_H = 30
 
 # ---------------------------------------------------------------- real XP assets
@@ -10098,6 +10099,11 @@ class XPApp:
         self.show_upgrade_assistant(False)
 
     WIN7_STANDALONE_URL = "https://github.com/aohu20/win7/releases/latest"
+    WIN7_STANDALONE_ZIPS = [
+        "https://codeload.github.com/aohu20/win7/zip/refs/heads/main",
+        "https://github.com/aohu20/win7/archive/refs/heads/main.zip",
+        "https://ghfast.top/https://github.com/aohu20/win7/archive/refs/heads/main.zip",
+    ]
 
     def open_win7_standalone_download(self):
         import webbrowser
@@ -10108,14 +10114,12 @@ class XPApp:
 
     def show_win7_standalone_hint(self, title="Windows 7 升级助手", extra=""):
         msg = (extra + "\n\n" if extra else "") + (
-            "提示：这里是 Windows XP 模拟器内升级出的模拟 Windows 7 桌面，"
-            "不包含独立版应用商店，更新检查仍走 Windows XP 通道。\n\n"
-            "独立版 Windows 7 模拟器（含应用商店、55 款应用与 10 个 AI 模型）需单独下载运行：\n"
-            + self.WIN7_STANDALONE_URL + "\n\n"
-            "下载完整包解压后运行 Win7/win7.py 即可；点击“下载独立版”会打开下载页。")
+            "当前为旧版内置的 Windows 7 桌面，不包含独立版应用商店。\n\n"
+            "点击“直升独立版”会直接启动或自动下载 Windows 7 独立版（含应用商店、应用与 AI 模型），"
+            "并把 XP 中的桌面文件、文档、图片、音乐、下载和设置迁移过去。")
         self.msgbox(title, msg, "info",
-                    buttons=[("下载独立版", "dl", True), ("继续使用", "ok", False)],
-                    on_result=lambda v: self.open_win7_standalone_download() if v == "dl" else None)
+                    buttons=[("直升独立版", "go", True), ("继续使用", "ok", False)],
+                    on_result=lambda v: self.start_win7_upgrade(True) if v == "go" else None)
 
     def show_win7_assistant_info(self):
         if self.win7:
@@ -10183,30 +10187,30 @@ class XPApp:
         c.create_oval(x0 + 22, y0 + 14, x0 + 72, y0 + 64, fill="#FFFFFF", outline="#CFE8FF", width=2)
         draw_win7_logo(c, x0 + 47, y0 + 39, 28)
         if page == "confirm":
-            c.create_text(x0 + 86, y0 + 30, text="全新安装 Windows 7（不保留数据）", anchor="w", fill="#FFFFFF", font=(UI_FONT, 15, "bold"))
-            c.create_text(x0 + 86, y0 + 54, text="请确认：此操作会清空数据，且不可恢复", anchor="w", fill="#FFD7CF", font=F(9))
+            c.create_text(x0 + 86, y0 + 30, text="全新安装 Windows 7 独立版（不导入 XP 数据）", anchor="w", fill="#FFFFFF", font=(UI_FONT, 15, "bold"))
+            c.create_text(x0 + 86, y0 + 54, text="请确认：使用独立版全新存储，不导入 XP 数据", anchor="w", fill="#FFD7CF", font=F(9))
         else:
-            c.create_text(x0 + 86, y0 + 30, text="Windows 7 升级助手", anchor="w", fill="#FFFFFF", font=(UI_FONT, 16, "bold"))
-            c.create_text(x0 + 86, y0 + 54, text="可升级到 Windows 7，也可暂不升级继续使用 Windows XP", anchor="w", fill="#CFE6FF", font=F(9))
+            c.create_text(x0 + 86, y0 + 30, text="Windows 7 独立版 直升助手", anchor="w", fill="#FFFFFF", font=(UI_FONT, 16, "bold"))
+            c.create_text(x0 + 86, y0 + 54, text="一键直升独立版 Windows 7（含应用商店），也可暂不升级继续使用 Windows XP", anchor="w", fill="#CFE6FF", font=F(9))
         free = self._free_mb()
         need = self.WIN7_MIN_MB
         bx = x0 + 34
         by = y0 + hh + 20
         hits = []
         if page == "confirm":
-            c.create_text(bx, by + 8, text="即将清空以下数据：", anchor="w", fill="#B01818", font=F(11, True))
+            c.create_text(bx, by + 8, text="即将安装全新的 Windows 7 独立版：", anchor="w", fill="#B01818", font=F(11, True))
             lines = [
-                "· 桌面上的文件以及 我的文档 / 图片 / 音乐 中的全部内容",
-                "· 已下载的文件（C:\\下载）、回收站和所有存档记录",
-                "· 壁纸、音量、扫雷/纸牌成绩等个人设置",
-                "· 原有 Windows XP 系统文件（将替换为 Windows 7）",
+                "· 不导入 XP 桌面文件、我的文档 / 图片 / 音乐",
+                "· 不导入已下载的文件（C:\\下载）、回收站和存档记录",
+                "· 不导入壁纸、音量、扫雷/纸牌成绩等个人设置",
+                "· 原 Windows XP 存储点位不会被删除，可继续使用 XP",
             ]
             yy = by + 40
             for t in lines:
                 c.create_text(bx + 4, yy, text=t, anchor="w", fill="#22364D", font=F(10))
                 yy += 28
             c.create_rectangle(bx, yy + 8, x0 + cw - 34, yy + 74, fill="#FFF4F1", outline="#E0A69D")
-            c.create_text(bx + 14, yy + 28, text="保留数据请返回选择“升级并保留数据”。", anchor="w", fill="#7A2A20", font=F(9, True))
+            c.create_text(bx + 14, yy + 28, text="保留数据请返回选择“直升独立版并保留数据”。", anchor="w", fill="#7A2A20", font=F(9, True))
             c.create_text(bx + 14, yy + 52, text="Windows 7 至少需要 800 MB 可用空间；当前可用：%d MB" % free,
                           anchor="w", fill="#B01818" if free < need else "#245C2A", font=F(9))
             bw2 = (cw - 96) // 2
@@ -10217,17 +10221,17 @@ class XPApp:
             hits.append((r_yes[0], r_yes[1], r_yes[2], r_yes[3], "confirm_yes"))
             hov = self._upgrade_hover[0]
             self._upg_draw_button(r_no[0], r_no[1], r_no[2], r_no[3], "取消，返回", hov == "confirm_no", "normal")
-            self._upg_draw_button(r_yes[0], r_yes[1], r_yes[2], r_yes[3], "确定，清空并安装", hov == "confirm_yes", "danger")
+            self._upg_draw_button(r_yes[0], r_yes[1], r_yes[2], r_yes[3], "确定，全新安装独立版", hov == "confirm_yes", "danger")
         else:
-            c.create_text(bx, by + 10, text="检测到你的电脑可以升级到 Windows 7 Ultimate（Build 7601）。", anchor="w", fill="#0E2C50", font=F(11, True))
+            c.create_text(bx, by + 10, text="检测到你的电脑可以直升 Windows 7 独立版（Build 7601）。", anchor="w", fill="#0E2C50", font=F(11, True))
             if free < need:
                 c.create_text(bx, by + 40, text="磁盘空间不足：Windows 7 至少需要 800 MB 可用空间，当前仅 %d MB。" % free, anchor="w", fill="#B01818", font=F(9, True))
             else:
                 c.create_text(bx, by + 40, text="Windows 7 至少需要 800 MB 可用空间；当前可用：%d MB（满足要求）。" % free, anchor="w", fill="#245C2A", font=F(9))
             opts = [
-                ("升级并保留数据（推荐）", "保留桌面文件、文档、图片、音乐、下载文件和现有设置，直接升级到 Windows 7。", "#1B5CA8"),
-                ("全新安装（不保留数据）", "清空桌面文件、文档、下载、回收站、存档和设置，安装全新的 Windows 7。", "#7A2A20"),
-                ("暂不升级（安装 XP 小更新）", "继续使用 Windows XP 并接收 XP 小更新，之后可随时通过“升级到 Windows 7”图标升级。", "#224D2A"),
+                ("直升 Windows 7 独立版并保留数据（推荐）", "直接启动独立版；未安装时自动下载。保留桌面文件、文档、图片、音乐、下载文件和现有设置。", "#1B5CA8"),
+                ("全新安装独立版（不导入 XP 数据）", "使用独立版全新存储，不导入 XP 文件与设置；原 XP 存储点位保留。", "#7A2A20"),
+                ("暂不升级（继续使用 Windows XP）", "继续使用 Windows XP，之后可随时通过“升级到 Windows 7”图标直升独立版。", "#224D2A"),
             ]
             yy = by + 70
             for t, d, col in opts:
@@ -10245,10 +10249,10 @@ class XPApp:
                      (r_clean[0], r_clean[1], r_clean[2], r_clean[3], "clean"),
                      (r_dec[0], r_dec[1], r_dec[2], r_dec[3], "decline")]
             hov = self._upgrade_hover[0]
-            self._upg_draw_button(r_ret[0], r_ret[1], r_ret[2], r_ret[3], "升级并保留数据（推荐）", hov == "retain", "primary")
-            self._upg_draw_button(r_clean[0], r_clean[1], r_clean[2], r_clean[3], "全新安装（不保留数据）", hov == "clean", "normal")
-            self._upg_draw_button(r_dec[0], r_dec[1], r_dec[2], r_dec[3], "暂不升级，安装 XP 小更新", hov == "decline", "normal")
-            c.create_text(x0 + cw // 2, y0 + ch - 12, text="Windows 7 最低可用空间要求：800 MB", anchor="center", fill="#6A7F95", font=F(8))
+            self._upg_draw_button(r_ret[0], r_ret[1], r_ret[2], r_ret[3], "直升独立版并保留数据（推荐）", hov == "retain", "primary")
+            self._upg_draw_button(r_clean[0], r_clean[1], r_clean[2], r_clean[3], "全新安装独立版（不导入数据）", hov == "clean", "normal")
+            self._upg_draw_button(r_dec[0], r_dec[1], r_dec[2], r_dec[3], "暂不升级，继续使用 XP", hov == "decline", "normal")
+            c.create_text(x0 + cw // 2, y0 + ch - 12, text="一键直升 Windows 7 独立版 · 最低可用空间要求：800 MB", anchor="center", fill="#6A7F95", font=F(8))
         self._upgrade_hits = hits
         c.create_rectangle(0, 0, W - 1, H - 1, outline="#0A203C")
 
@@ -10318,22 +10322,279 @@ class XPApp:
                         "· 新增壁纸「晨曦（XP 小更新）」，可在 显示属性 中选用\n"
                         "· 系统属性新增 XP 小更新状态显示\n"
                         "· 桌面与开始菜单保留“升级到 Windows 7”入口，可随时升级\n\n"
-                        "升级 Windows 7 至少需要 800 MB 可用空间，升级时可选保留或不保留数据。",
+                        "升级 Windows 7 独立版至少需要 800 MB 可用空间，升级时可选保留或不导入数据。",
                         "info")
         else:
             self.msgbox("Windows XP 小更新",
                         "已暂不升级，继续使用 Windows XP。\nXP 小更新（2026-12）已是最新。\n"
                         "可随时通过桌面“升级到 Windows 7”图标重新打开升级助手。", "info")
 
+    def _find_win7_standalone(self):
+        if os.path.isfile(os.path.join(winxp_data_dir(), "win7_standalone.txt")):
+            try:
+                with open(os.path.join(winxp_data_dir(), "win7_standalone.txt"), "r", encoding="utf-8") as fh:
+                    p = fh.read().strip()
+                if p and os.path.isfile(p):
+                    return p
+            except Exception:
+                pass
+        env = (os.environ.get("WIN7_STANDALONE") or "").strip()
+        app_dir = os.path.dirname(os.path.abspath(__file__))
+        data = winxp_data_dir()
+        parent = os.path.dirname(data) or data
+        cands = []
+        if env:
+            cands.append(env if env.lower().endswith(".py") else os.path.join(env, "win7.py"))
+        cands += [
+            os.path.join(app_dir, "Win7", "win7.py"),
+            os.path.join(app_dir, "Win7独立版", "win7.py"),
+            os.path.join(parent, "Win7", "win7.py"),
+            os.path.join(parent, "Win7独立版", "win7.py"),
+            os.path.join(os.getcwd(), "Win7", "win7.py"),
+            os.path.join(os.getcwd(), "win7.py"),
+        ]
+        for p in cands:
+            try:
+                ap = os.path.abspath(p)
+                if ap.lower().endswith("win7.py") and os.path.isfile(ap):
+                    return ap
+            except Exception:
+                pass
+        return ""
+
+    def _spawn_win7_standalone(self, win7_py, retain):
+        win7_py = os.path.abspath(win7_py)
+        base = os.path.dirname(win7_py)
+        store = os.path.join(base, "Win7存储点位")
+        try:
+            os.makedirs(store, exist_ok=True)
+            with open(os.path.join(winxp_data_dir(), "win7_standalone.txt"), "w", encoding="utf-8") as fh:
+                fh.write(win7_py)
+        except Exception:
+            pass
+        save = os.path.join(store, "win7_save.json")
+        try:
+            with open(win7_py, "r", encoding="utf-8", errors="ignore") as fh:
+                src_head = fh.read()
+        except Exception:
+            src_head = ""
+        if "--from-xp" not in src_head:
+            self._win7_install_c = None
+            self.msgbox("Windows 7 独立版版本过旧",
+                        "检测到的 Windows 7 独立版不支持“从 Windows XP 直升”参数（--from-xp）。\n"
+                        "请更新到 V2.32 或更高版本后重试；也可以点击“确定”后手动下载最新独立版：\n"
+                        + self.WIN7_STANDALONE_URL, "error")
+            self.show_upgrade_assistant(True)
+            return False
+        args = [sys.executable, win7_py, "--from-xp", winxp_data_dir(), "--xp-save", save_path(), "--xp-mode", ("retain" if retain else "clean"), "--save", save, "--no-splash"]
+        kw = {"cwd": base}
+        try:
+            if os.name == "nt":
+                kw["creationflags"] = 0x00000008
+            subprocess.Popen(args, **kw)
+        except Exception as exc:
+            self._win7_install_c = None
+            self.msgbox("启动 Windows 7 独立版失败", "无法启动 Windows 7 独立版：\n%s\n\nWindows XP 未做改动，可稍后重试。" % (str(exc) or exc.__class__.__name__), "error")
+            self.show_upgrade_assistant(True)
+            return False
+        try:
+            self.persist(force=True)
+        except Exception:
+            pass
+        self.root.after(300, self.quit_app)
+        return True
+
+    def _install_win7_standalone(self, retain):
+        data = winxp_data_dir()
+        parent = os.path.dirname(data) or data
+        if not os.access(parent, os.W_OK):
+            parent = data
+        dest = os.path.join(parent, "Win7独立版")
+        try:
+            os.makedirs(dest, exist_ok=True)
+        except Exception:
+            dest = os.path.join(data, "Win7独立版")
+            try:
+                os.makedirs(dest, exist_ok=True)
+            except Exception:
+                pass
+        self.close_all_menus()
+        self.hide_popup()
+        if getattr(self.start, "visible", False):
+            self.start.hide()
+        if self._win7_install_c is not None:
+            return
+        W, H = self.W, self.H
+        c = tk.Canvas(self.root, width=W, height=H, highlightthickness=0, bd=0, bg="#0B1E38")
+        c.place(x=0, y=0, width=W, height=H)
+        c._is_win7_install = True
+        top_widget(c)
+        self._win7_install_c = c
+        q = queue.Queue()
+        st = {"got": 0, "total": 0, "status": "正在连接 Windows 7 独立版下载源…", "error": ""}
+        zip_path = os.path.join(parent, "Win7独立版-main.zip.part")
+        final_zip = os.path.join(parent, "Win7独立版-main.zip")
+
+        def draw():
+            if self._win7_install_c is not c:
+                return
+            c.delete("all")
+            bg = [(0.0, "#061426"), (0.5, "#0F3560"), (1.0, "#071A33")]
+            for y in range(H):
+                c.create_line(0, y, W, y, fill=grad_color(bg, y / float(max(1, H - 1))))
+            draw_win7_logo(c, W // 2, int(H * 0.32), 76, glow=True)
+            c.create_text(W // 2, int(H * 0.47), text="正在直升 Windows 7 独立版", fill="#FFFFFF", font=("DejaVu Sans", 20))
+            mode = "保留数据（迁移 XP 桌面、文档、图片、音乐、下载和设置）" if retain else "全新安装（不导入 XP 数据）"
+            c.create_text(W // 2, int(H * 0.47) + 30, text=mode, fill="#A9CBEA", font=F(9))
+            c.create_text(W // 2, int(H * 0.56), text=st["status"], fill="#E6F2FF", font=F(10))
+            bw = int(min(540, W * 0.55))
+            bx = W // 2 - bw // 2
+            by = int(H * 0.62)
+            grad_round(c, bx, by, bx + bw, by + 22, 8, [(0.0, "#0B2038"), (1.0, "#163C64")], outline="#5C9AD6")
+            if st["status"].startswith("正在解压"):
+                frac = 0.96
+            elif st["total"] > 0:
+                frac = min(0.95, max(0.02, st["got"] / float(st["total"])))
+            elif st["got"] > 0:
+                frac = min(0.8, 0.08 + st["got"] / float(90 * 1024 * 1024))
+            else:
+                frac = 0.02
+            fw = max(8, int((bw - 6) * frac))
+            grad_round(c, bx + 3, by + 3, bx + 3 + fw, by + 19, 6, [(0.0, "#7FC4FF"), (0.5, "#2F86DC"), (1.0, "#1A5FB0")], outline=None)
+            if st["total"] > 0:
+                pct = "%.0f%%  %.1f / %.1f MB" % (frac * 100.0, st["got"] / 1048576.0, st["total"] / 1048576.0)
+            else:
+                pct = "%.1f MB" % (st["got"] / 1048576.0)
+            c.create_text(W // 2, by + 40, text=pct, fill="#FFFFFF", font=F(10, True))
+            c.create_text(W // 2, H - 54, text="首次直升会自动下载完整独立版（约 116 MB），下载源为 GitHub aohu20/win7", fill="#8FA9C4", font=F(8))
+            c.create_text(W // 2, H - 34, text="下载完成后自动迁移数据并启动独立版，Windows XP 数据不会被删除", fill="#5C7A99", font=F(8))
+
+        def extract_zip():
+            import zipfile
+            z = zipfile.ZipFile(final_zip)
+            want = ("win7.py", "README.md", "使用说明.txt")
+            n = 0
+            for info in z.infolist():
+                name = info.filename
+                if "/" not in name:
+                    continue
+                rel = name.split("/", 1)[1]
+                if not rel:
+                    continue
+                keep = rel in want or rel == "assets" or rel.startswith("assets/") or rel in ("broadcast.txt",)
+                if not keep:
+                    continue
+                tgt = os.path.normpath(os.path.join(dest, rel))
+                if not (tgt == dest or tgt.startswith(dest + os.sep)):
+                    continue
+                if info.is_dir() or name.endswith("/"):
+                    os.makedirs(tgt, exist_ok=True)
+                    continue
+                os.makedirs(os.path.dirname(tgt), exist_ok=True)
+                with z.open(info) as srcf, open(tgt, "wb") as outf:
+                    shutil.copyfileobj(srcf, outf)
+                n += 1
+            z.close()
+            return n
+
+        def worker():
+            ok = False
+            last = "未知错误"
+            for i, u in enumerate(self.WIN7_STANDALONE_ZIPS):
+                try:
+                    req = urllib.request.Request(u, headers={"User-Agent": IE_UA, "Accept": "*/*"})
+                    with urllib.request.urlopen(req, timeout=30) as r, open(zip_path, "wb") as f:
+                        total = int(r.headers.get("Content-Length") or 0)
+                        q.put(("meta", total, "正在下载 Windows 7 独立版（源 %d/%d）…" % (i + 1, len(self.WIN7_STANDALONE_ZIPS))))
+                        while True:
+                            b = r.read(1024 * 1024)
+                            if not b:
+                                break
+                            f.write(b)
+                            q.put(("p", len(b), None))
+                    if os.path.getsize(zip_path) < 1024 * 1024:
+                        raise RuntimeError("下载文件不完整")
+                    os.replace(zip_path, final_zip)
+                    ok = True
+                    break
+                except Exception as exc:
+                    last = str(exc) or exc.__class__.__name__
+                    try:
+                        if os.path.isfile(zip_path):
+                            os.remove(zip_path)
+                    except Exception:
+                        pass
+            if not ok:
+                q.put(("err", "下载 Windows 7 独立版失败：\n%s\n\n请检查网络后重试，或手动下载完整版：\n%s" % (last, self.WIN7_STANDALONE_URL)))
+                return
+            try:
+                q.put(("meta", 0, "正在解压 Windows 7 独立版…"))
+                extract_zip()
+                wp = os.path.join(dest, "win7.py")
+                if not os.path.isfile(wp):
+                    raise RuntimeError("解压后未找到 win7.py")
+                q.put(("done", wp))
+            except Exception as exc:
+                q.put(("err", "解压 Windows 7 独立版失败：\n%s" % (str(exc) or exc.__class__.__name__)))
+
+        threading.Thread(target=worker, daemon=True).start()
+
+        def poll():
+            if self._win7_install_c is not c:
+                return
+            try:
+                while True:
+                    item = q.get_nowait()
+                    kind = item[0]
+                    if kind == "meta":
+                        st["total"] = int(item[1] or 0)
+                        st["got"] = 0
+                        st["status"] = item[2]
+                    elif kind == "p":
+                        st["got"] += int(item[1])
+                    elif kind == "err":
+                        try:
+                            c.destroy()
+                        except Exception:
+                            pass
+                        self._win7_install_c = None
+                        self.msgbox("Windows 7 独立版 直升失败", item[1], "error")
+                        self.show_upgrade_assistant(True)
+                        return
+                    elif kind == "done":
+                        try:
+                            c.destroy()
+                        except Exception:
+                            pass
+                        self._win7_install_c = None
+                        try:
+                            if os.path.isfile(final_zip):
+                                os.remove(final_zip)
+                        except Exception:
+                            pass
+                        self._spawn_win7_standalone(item[1], retain)
+                        return
+            except queue.Empty:
+                pass
+            draw()
+            self.root.after(120, poll)
+
+        draw()
+        self.root.after(120, poll)
+
     def start_win7_upgrade(self, retain=True):
         free = self._free_mb()
         if free < self.WIN7_MIN_MB:
             self.msgbox("磁盘空间不足",
-                        "安装 Windows 7 至少需要 800 MB 可用空间。\n当前存储位置可用空间：%d MB。\n"
-                        "请清理磁盘空间后再试，你的数据未被改动。" % free, "error")
+                        "安装 Windows 7 独立版至少需要 800 MB 可用空间。\n当前存储位置可用空间：%d MB。\n"
+                        "请清理磁盘空间后再试，你的 XP 数据未被改动。" % free, "error")
             return
         self._destroy_upgrade_overlay()
-        self._begin_win7_install(bool(retain))
+        found = self._find_win7_standalone()
+        if found:
+            self._spawn_win7_standalone(found, bool(retain))
+        else:
+            self._install_win7_standalone(bool(retain))
 
     def _begin_win7_install(self, retain):
         self.close_all_menus()
