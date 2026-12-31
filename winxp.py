@@ -24,7 +24,7 @@ import urllib.request
 from html.parser import HTMLParser
 from tkinter import font as tkfont
 
-VERSION = "2.08"
+VERSION = "2.09"
 TASKBAR_H = 30
 
 # ---------------------------------------------------------------- real XP assets
@@ -5173,7 +5173,7 @@ def extra_libs_install(missing=None, status=None):
             errors.append("%s: %s" % (label, msg))
     try:
         _WX_PY[0] = False
-        _IE_KERNEL_CACHE[0] = None
+        _QT_PY[0] = False
     except Exception:
         pass
     return (len(errors) == 0), "; ".join(errors), installed
@@ -9412,7 +9412,7 @@ class XPApp:
         ok, msg, installed = r
         try:
             _WX_PY[0] = False
-            _IE_KERNEL_CACHE[0] = None
+            _QT_PY[0] = False
         except Exception:
             pass
         try:
