@@ -22,6 +22,13 @@ python winxp.py --save D:\xp_save.json  # 可选：指定存档文件位置（�
 
 要求：Python 3.8+，且自带 tkinter。`winxp.py` 与 `assets/` 目录必须在同一级（整个文件夹一起复制，不要只拿 `winxp.py`；也可用环境变量 `WINXP_ASSETS` 指定素材目录）。Pillow 为可选项：有 Pillow 时真实壁纸/徽标会按窗口尺寸平滑缩放，没有时壁纸按原始分辨率居中显示（其余图标直接使用预生成的 16/24/32/48/64 px PNG，不依赖 Pillow）；画图的“另存为 PNG”也用到 Pillow。Windows 下会自动用 `winsound` 播放 `assets/sounds/*.wav` 音效，其他系统静默跳过。
 
+## V2.10 更新（资源管理器工具栏、音量滑块与系统属性修复）
+
+- 修复“我的电脑/资源管理器”工具栏没有调用绘制函数导致整条工具栏空白、后退/前进/向上/搜索/文件夹/视图按钮不可见且无法点击的问题。
+- 修复“系统属性 → 计算机名 → 更改...”按钮回调传入不存在的 `parent` 参数导致点击报 `TypeError` 的问题。
+- 修复点击或拖动任务栏音量滑块后松开鼠标触发 `AttributeError: 'XPApp' object has no attribute 'app'` 的问题，松开后正常保存音量设置。
+- 修复注销再登录会清空回收站的问题，重新登录后回收站内容保持不变。
+
 ## V2.09 更新（额外库安装后无需重启即可启用真 IE 内核）
 
 - 修复额外库（PyQt6/QtWebEngine、wxPython）自动或手动安装完成后没有重置 QtWebEngine 解释器探测缓存的问题。

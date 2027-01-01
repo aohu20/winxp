@@ -4856,6 +4856,7 @@ def build_explorer(win, opts):
         update_panel()
         draw_list()
 
+    draw_toolbar()
     navigate(st["view"], push=True)
 
 
@@ -7020,7 +7021,7 @@ def build_sysprops(win, opts):
         c2.create_text(24, y, text=t, anchor="w", fill="#000000", font=F(9, bold))
         y += 22
     XPButton(p2, "更改...", command=lambda: app.msgbox(
-        "计算机名称更改", "更改计算机名需要重新启动计算机。\n（此复刻版中计算机名固定为 DANJIE-PC）", "info", parent=None),
+        "计算机名称更改", "更改计算机名需要重新启动计算机。\n（此复刻版中计算机名固定为 DANJIE-PC）", "info"),
              width=78).place(x=24, y=y + 8)
 
     def _go_upgrade():
@@ -9952,7 +9953,7 @@ class XPApp:
         draw()
         c.bind("<Button-1>", drag)
         c.bind("<B1-Motion>", drag)
-        c.bind("<ButtonRelease-1>", lambda e: self.app.persist())
+        c.bind("<ButtonRelease-1>", lambda e: self.persist())
 
     # ---- windows
     def open_app(self, app_id, **opts):
@@ -10165,7 +10166,6 @@ class XPApp:
             except Exception:
                 pass
             self._welcome = None
-        self.recycle_bin = []
         self.desktop.reload_icons()
         self.raise_chrome()
         self.bring_self_to_front()

@@ -1,19 +1,24 @@
 {
- "version": "2.09",
- "date": "2026-12-31",
- "notes": "修复额外库（PyQt6/QtWebEngine、wxPython）自动或手动安装完成后未重置 QtWebEngine 解释器探测缓存的问题：原代码引用了不存在的 _IE_KERNEL_CACHE，异常被静默吞掉，导致安装成功但真 IE 内核仍不可用、必须重启程序；现在安装完成后立即清空缓存，无需重启即可识别并使用 QtWebEngine/IE 内核。",
- "size": 134989,
- "sha256": "f8eed62fa6c4381294bf91caf50817a13acec6a413105ca1dcc5f0cf0e6d4368",
- "asset": "updates/WinXP-2.08-to-2.09-patch.zip",
+ "version": "2.10",
+ "date": "2027-01-01",
+ "notes": "修复资源管理器工具栏未绘制导致工具栏空白、后退/前进/向上等按钮不可见不可点；修复系统属性“计算机名→更改...”回调传入不存在的 parent 参数导致 TypeError；修复任务栏音量滑块松开时报 AttributeError（self.app.persist 应为 self.persist）；修复注销再登录会清空回收站的问题，重新登录后保留回收站内容。",
+ "size": 135511,
+ "sha256": "ce1c105c0806cff75604575723201050546caf53c464ab6011fe8240225be3ba",
+ "asset": "updates/WinXP-2.09-to-2.10-patch.zip",
  "urls": [
-  "https://cdn.jsdelivr.net/gh/aohu20/winxp@v2.09/updates/WinXP-2.08-to-2.09-patch.zip",
-  "https://cdn.jsdelivr.net/gh/aohu20/winxp@main/updates/WinXP-2.08-to-2.09-patch.zip",
-  "https://raw.githubusercontent.com/aohu20/winxp/main/updates/WinXP-2.08-to-2.09-patch.zip",
-  "https://ghfast.top/https://raw.githubusercontent.com/aohu20/winxp/main/updates/WinXP-2.08-to-2.09-patch.zip"
+  "https://cdn.jsdelivr.net/gh/aohu20/winxp@v2.10/updates/WinXP-2.09-to-2.10-patch.zip",
+  "https://cdn.jsdelivr.net/gh/aohu20/winxp@main/updates/WinXP-2.09-to-2.10-patch.zip",
+  "https://raw.githubusercontent.com/aohu20/winxp/main/updates/WinXP-2.09-to-2.10-patch.zip",
+  "https://ghfast.top/https://raw.githubusercontent.com/aohu20/winxp/main/updates/WinXP-2.09-to-2.10-patch.zip"
  ],
- "full_asset": "WinXP-2.09.zip",
- "full_size": 288587723,
+ "full_asset": "WinXP-2.10.zip",
+ "full_size": 288602085,
  "history": [
+  {
+   "version": "2.09",
+   "date": "2026-12-31",
+   "notes": "修复额外库（PyQt6/QtWebEngine、wxPython）自动或手动安装完成后未重置 QtWebEngine 解释器探测缓存的问题：原代码引用了不存在的 _IE_KERNEL_CACHE，异常被静默吞掉，导致安装成功但真 IE 内核仍不可用、必须重启程序；现在安装完成后立即清空缓存，无需重启即可识别并使用 QtWebEngine/IE 内核。"
+  },
   {
    "version": "2.08",
    "date": "2026-12-30",
