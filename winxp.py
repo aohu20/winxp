@@ -24,7 +24,7 @@ import urllib.request
 from html.parser import HTMLParser
 from tkinter import font as tkfont
 
-VERSION = "2.09"
+VERSION = "2.11"
 TASKBAR_H = 30
 
 # ---------------------------------------------------------------- real XP assets
@@ -1026,11 +1026,12 @@ class MenuBar(tk.Frame):
         self.app = win.app
         self.menus = menus
         self.active_idx = None
+        self._menu = None
         self.btns = []
         for i, (label, items) in enumerate(menus):
             lb = tk.Label(self, text=label, bg="#ECE9D8", fg="#000000", font=F(9), padx=7, pady=2)
             lb.pack(side="left")
-            lb.bind("<Button-1>", lambda e, i=i: self._open(i))
+            lb.bind("<Button-1>", lambda e, i=i: self._on_click(i))
             lb.bind("<Enter>", lambda e, i=i: self._hover(i))
             self.btns.append(lb)
         kids = [k for k in self.master.pack_slaves() if k is not self]
@@ -1043,10 +1044,24 @@ class MenuBar(tk.Frame):
         if self.active_idx is not None and self.active_idx != i:
             self._open(i)
 
+    def _on_click(self, i):
+        self._open(i)
+        # 阻止事件继续冒泡到 root 的全局点击处理（否则刚打开的菜单会被立刻关闭）
+        return "break"
+
     def _open(self, i):
-        if self.active_idx == i:
+        cur = self._menu
+        if self.active_idx == i and cur is not None:
+            self._menu = None
+            cur.close()
             self._close()
             return
+        self.app.hide_popup()
+        if cur is not None:
+            self._menu = None
+            cur.close()
+        else:
+            self.app.close_all_menus()
         self._close()
         self.active_idx = i
         lb = self.btns[i]
@@ -1461,12 +1476,12 @@ class XPWindow:
 
     def close(self):
         if not self.alive:
-            return
+            return True
         bc = getattr(self, "before_close", None)
         if bc is not None:
             try:
                 if not bc():
-                    return
+                    return False
             except Exception:
                 pass
         self.alive = False
@@ -1483,6 +1498,7 @@ class XPWindow:
                 pass
         self.canvas.destroy()
         self.mgr.remove(self)
+        return True
 
 
 class WinManager:
@@ -1557,8 +1573,9 @@ class WinManager:
 
     def close_all(self):
         for w in list(self.wins):
-            if w.alive:
-                w.close()
+            if w.alive and not w.close():
+                return False
+        return True
 
 
 # ---------------------------------------------------------------- taskbar
@@ -10120,7 +10137,8 @@ class XPApp:
         self.start.hide()
         self.close_all_menus()
         self.hide_popup()
-        self.mgr.close_all()
+        if not self.mgr.close_all():
+            return
         W, H = self.W, self.H
         c = tk.Canvas(self.root, width=W, height=H, highlightthickness=0, bd=0, bg="#000000")
         c.place(x=0, y=0, width=W, height=H)
@@ -10280,7 +10298,9 @@ class XPApp:
         self.start.hide()
         self.close_all_menus()
         self.hide_popup()
-        self.mgr.close_all()
+        # 若有未保存文档，先等待用户确认；用户取消时中止关机/重启
+        if not self.mgr.close_all():
+            return
         W, H = self.W, self.H
         c = tk.Canvas(self.root, width=W, height=H, highlightthickness=0, bd=0, bg="#000000")
         c.place(x=0, y=0, width=W, height=H)
@@ -10960,7 +10980,11 @@ class XPApp:
         except Exception:
             pass
         try:
-            self.taskbar.c.destroy()
+            old_tb = getattr(self, "taskbar", None)
+            if old_tb is not None and getattr(old_tb, "_tick_id", None):
+                self.root.after_cancel(old_tb._tick_id)
+                old_tb._tick_id = None
+            old_tb.c.destroy()
         except Exception:
             pass
         self.taskbar = Taskbar(self)

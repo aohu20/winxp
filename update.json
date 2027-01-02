@@ -1,19 +1,24 @@
 {
- "version": "2.10",
- "date": "2027-01-01",
- "notes": "修复资源管理器工具栏未绘制导致工具栏空白、后退/前进/向上等按钮不可见不可点；修复系统属性“计算机名→更改...”回调传入不存在的 parent 参数导致 TypeError；修复任务栏音量滑块松开时报 AttributeError（self.app.persist 应为 self.persist）；修复注销再登录会清空回收站的问题，重新登录后保留回收站内容。",
- "size": 135511,
- "sha256": "ce1c105c0806cff75604575723201050546caf53c464ab6011fe8240225be3ba",
- "asset": "updates/WinXP-2.09-to-2.10-patch.zip",
+ "version": "2.11",
+ "date": "2027-01-02",
+ "notes": "修复 V2.10 发布包 VERSION 常量仍为 2.09 导致程序版本识别错误、反复提示更新或更新后仍显示旧版本的问题，版本号同步为 2.11；修复记事本、画图、扫雷、纸牌、资源管理器、IE 等所有菜单栏点击后立即被全局点击处理关闭、菜单无法打开的问题；修复在 XP 内升级到 Windows 7 后旧任务栏时钟定时器未取消、持续每秒触发并报 TclError 的问题；修复有未保存文档时关机/重启/注销仍继续执行并覆盖保存确认提示导致内容丢失的问题，现在会等待确认并在未确认关闭时中止本次操作。",
+ "size": 135233,
+ "sha256": "013a1a5ae4b25e2a732ce29706fa8b866b7badd38d6e552d0f62f4c2b34fa3b4",
+ "asset": "updates/WinXP-2.10-to-2.11-patch.zip",
  "urls": [
-  "https://cdn.jsdelivr.net/gh/aohu20/winxp@v2.10/updates/WinXP-2.09-to-2.10-patch.zip",
-  "https://cdn.jsdelivr.net/gh/aohu20/winxp@main/updates/WinXP-2.09-to-2.10-patch.zip",
-  "https://raw.githubusercontent.com/aohu20/winxp/main/updates/WinXP-2.09-to-2.10-patch.zip",
-  "https://ghfast.top/https://raw.githubusercontent.com/aohu20/winxp/main/updates/WinXP-2.09-to-2.10-patch.zip"
+  "https://cdn.jsdelivr.net/gh/aohu20/winxp@v2.11/updates/WinXP-2.10-to-2.11-patch.zip",
+  "https://cdn.jsdelivr.net/gh/aohu20/winxp@main/updates/WinXP-2.10-to-2.11-patch.zip",
+  "https://raw.githubusercontent.com/aohu20/winxp/main/updates/WinXP-2.10-to-2.11-patch.zip",
+  "https://ghfast.top/https://raw.githubusercontent.com/aohu20/winxp/main/updates/WinXP-2.10-to-2.11-patch.zip"
  ],
- "full_asset": "WinXP-2.10.zip",
- "full_size": 288602085,
+ "full_asset": "WinXP-2.11.zip",
+ "full_size": 288654534,
  "history": [
+  {
+   "version": "2.10",
+   "date": "2027-01-01",
+   "notes": "修复资源管理器工具栏未绘制导致工具栏空白、后退/前进/向上等按钮不可见不可点；修复系统属性“计算机名→更改...”回调传入不存在的 parent 参数导致 TypeError；修复任务栏音量滑块松开时报 AttributeError（self.app.persist 应为 self.persist）；修复注销再登录会清空回收站的问题，重新登录后保留回收站内容。"
+  },
   {
    "version": "2.09",
    "date": "2026-12-31",
